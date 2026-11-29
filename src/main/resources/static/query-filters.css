@@ -146,3 +146,16 @@
   outline:2px solid var(--focus);
   outline-offset:2px;
 }
+
+@media (prefers-color-scheme: light) {
+  .app-surface-adaptive .query-filter-row .query-filter-label { color: var(--muted); }
+  .app-surface-adaptive .query-filter-row .query-filter-field > select {
+    color-scheme: light;
+    color: var(--text);
+    border-color: var(--border-strong);
+    background-color: var(--surface-bg);
+  }
+  .app-surface-adaptive .query-filter-row > .query-filter-field + .query-filter-field::before {
+    background: var(--border);
+  }
+}

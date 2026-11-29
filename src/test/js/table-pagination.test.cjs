@@ -72,3 +72,23 @@ test('local pagination keeps detail rows with their record and resets to the fir
   vm.runInContext("TablePagination.reset('pager');", context);
   assert.deepEqual(records.map(entry => entry.hiddenByPage), [false, false, false, false, true, true]);
 });
+
+test('pagination keeps exact IPv6 totals and page destinations', () => {
+  const nav = pager();
+  const context = { nav };
+  install(context);
+  vm.runInContext(`
+    const total = 79228162514264337593543950336n;
+    function show(page) {
+      TablePagination.render(nav, page, 50, total, show);
+    }
+    show(1n);
+  `, context);
+  nav.children[9].emit();
+  assert.equal(nav.children[7].textContent, '1584563250285286751870879007');
+  assert.equal(nav.children[7].attributes['aria-current'], 'page');
+  assert.equal(nav.children[0].textContent, 'Exibindo 79228162514264337593543950301–79228162514264337593543950336 de 79228162514264337593543950336 registros');
+  nav.children[2].emit();
+  assert.equal(nav.children[6].attributes['aria-current'], 'page');
+  assert.equal(nav.children[6].textContent, '1584563250285286751870879006');
+});

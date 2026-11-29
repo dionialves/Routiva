@@ -1,5 +1,6 @@
 :root {
   --cyan: #00d1ff;
+  --data-table-link-color: #00d3fd;
   --navy: #0b1f3f;
   --teal: #14b8a6;
   --slate: #475569;
@@ -38,4 +39,35 @@
   --analysis-tab-hover:#193b50;
   --analysis-tab-active:#0b3448;
   --analysis-table-head:#103347;
+}
+
+/* Opt-in light content surface for pages with adaptive theme support. */
+@media (prefers-color-scheme: light) {
+  .app-surface-adaptive {
+    color-scheme: light;
+    --app-bg: #f8fafc;
+    --panel-bg: #fff;
+    --surface-bg: #f1f5f9;
+    --text: #142635;
+    --muted: #475569;
+    --border: #cbd5e1;
+    --border-strong: #94a3b8;
+    --cyan: #087b94;
+    --focus: #176cba;
+    --primary: #1267c5;
+    --hover-bg: #edf5fc;
+    --success: #166534;
+    --warning: #854d0e;
+    --error: #a61b29;
+    --analysis-tab-bg: var(--surface-bg);
+    --analysis-tab-border: var(--border);
+    --analysis-tab-accent: var(--focus);
+    --analysis-tab-hover: var(--hover-bg);
+    --analysis-tab-active: #dbeafe;
+    --data-table-link-color: var(--primary);
+    --data-table-header-background: var(--surface-bg);
+    background: var(--app-bg);
+    color: var(--text);
+    border-radius: 12px;
+  }
 }

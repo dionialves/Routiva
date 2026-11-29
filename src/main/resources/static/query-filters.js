@@ -1,6 +1,10 @@
 /* Shared clear action for page queries; never reset editable settings or import selections. */
 document.addEventListener('DOMContentLoaded', () => {
   if (location.pathname === '/ap' || location.pathname.startsWith('/ap/')) return;
+  const filterSelector = 'select, input[type="search"], input[type="text"], input[type="checkbox"]';
+  const pickerPanel = '.incident-picker-panel, .group-picker-panel, .single-picker-popover';
+  const defaultOption = select => [...select.options].findLast(option => option.defaultSelected)
+    ?? [...select.options].find(option => !option.disabled);
   const storageByPage = {
     '/disponibilidade': ['routiva.availability.period'],
     '/incidentes': ['routiva.incidents.filters'],
@@ -20,6 +24,31 @@ document.addEventListener('DOMContentLoaded', () => {
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('d', 'M3 4h18l-7 8v7l-4 2v-9L3 4m13 12 5 5m0-5-5 5');
     svg.append(path); button.append(svg); row.append(button);
+    const update = () => {
+      const active = [...row.querySelectorAll(filterSelector)].some(control => {
+        if (control.disabled || control.closest(pickerPanel)) return false;
+        if (control.tagName === 'SELECT') {
+          if (control.multiple) {
+            return [...control.options].some(option => !option.disabled && option.value
+              && option.selected !== option.defaultSelected);
+          }
+          const defaultValue = control.dataset.filterDefault ?? defaultOption(control)?.value;
+          return defaultValue !== undefined && control.value !== defaultValue;
+        }
+        return control.type === 'checkbox' ? control.checked !== control.defaultChecked : !!control.value.trim();
+      });
+      button.toggleAttribute('data-filters-active', active);
+    };
+    row.addEventListener('input', update);
+    row.addEventListener('change', update);
+    row.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && event.target.closest(pickerPanel)) queueMicrotask(update);
+    }, true);
+    const optionsObserver = new MutationObserver(update);
+    for (const select of row.querySelectorAll('select')) {
+      optionsObserver.observe(select, { childList: true, subtree: true });
+    }
+    update();
     button.addEventListener('click', () => {
       const pathname = location.pathname;
       const storageKeys = storageByPage[pathname];
@@ -31,16 +60,24 @@ document.addEventListener('DOMContentLoaded', () => {
         location.assign(pathname);
         return;
       }
-      const controls = [...row.querySelectorAll('input[type="search"], input[type="text"], select')];
-      for (const control of controls) {
+      const fields = [...row.querySelectorAll(filterSelector)]
+        .filter(control => control.type !== 'checkbox' || !control.closest(pickerPanel));
+      for (const control of fields) {
         if (control.tagName === 'SELECT') {
-          for (const option of control.options) option.selected = option.defaultSelected;
-          if (!control.multiple && control.selectedIndex < 0) control.selectedIndex = 0;
+          if (control.multiple) {
+            for (const option of control.options) option.selected = option.defaultSelected;
+          } else {
+            control.value = control.dataset.filterDefault ?? defaultOption(control)?.value ?? '';
+          }
+        } else if (control.type === 'checkbox') {
+          control.checked = control.defaultChecked;
         } else control.value = '';
       }
-      for (const control of controls) {
-        control.dispatchEvent(new Event(control.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+      for (const control of fields) {
+        const eventType = control.tagName === 'SELECT' || control.type === 'checkbox' ? 'change' : 'input';
+        control.dispatchEvent(new Event(eventType, { bubbles: true }));
       }
+      update();
       row.dispatchEvent(new Event('query-filters-cleared', { bubbles: true }));
     });
   });

@@ -30,7 +30,9 @@ window.HostMenu = (() => {
     }
   }
 
-  function attach(link, container, { ip, groupUrl, hostId, groupId, onSubmap, onOpen } = {}) {
+  function attach(link, container, {
+    ip, groupUrl, fallbackUrl = groupUrl, hostId, groupId, canConfigure = true, onSubmap, onOpen
+  } = {}) {
     const menu = document.createElement('div');
     menu.className = 'host-action-menu equipment-action-menu';
     menu.setAttribute('popover', 'auto');
@@ -118,7 +120,9 @@ window.HostMenu = (() => {
           item.title = 'Será implementado em breve.';
         }
         action(host, 'Incidentes', `/incidentes?hostId=${encodeURIComponent(hostId)}`, 'pulse');
-        action(host, 'Configurações', null, 'settings', () => window.HostConfiguration.open(hostId, link));
+        if (canConfigure) {
+          action(host, 'Configurações', null, 'settings', () => window.HostConfiguration.open(hostId, link));
+        }
       }
     }
     const enabled = () => actions.filter(item => !item.disabled && !item.hidden && !item.actionGroup.hidden);
@@ -134,12 +138,12 @@ window.HostMenu = (() => {
       if (event.key === 'End') next = items.length - 1;
       if (next !== undefined) { event.preventDefault(); items[next]?.focus(); }
     });
-    link.href = groupUrl || '#';
+    link.href = fallbackUrl || '#';
     link.setAttribute('class', `${link.getAttribute?.('class') || link.className?.baseVal || link.className || ''} host-action-link`);
     link.setAttribute('aria-haspopup', 'menu');
     link.setAttribute('aria-expanded', 'false');
     link.addEventListener('click', event => {
-      if (groupUrl && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return;
+      if (fallbackUrl && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return;
       event.preventDefault();
       if (menu.matches?.(':popover-open')) { menu.hidePopover(); return; }
       const bounds = link.getBoundingClientRect();

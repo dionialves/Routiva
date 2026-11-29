@@ -90,6 +90,10 @@ button.system-button > [data-ap-icon] svg { width:16px; height:16px; }
   align-self:flex-end;
 }
 
+button.system-button.query-clear-filters[data-filters-active] {
+  border-color:var(--data-table-link-color) !important;
+}
+
 button.system-button.system-button-danger { color:var(--error) !important; border-color:var(--error) !important; background:var(--error-bg) !important; }
 button.system-button.system-button-danger:hover:not(:disabled) { background:color-mix(in srgb, var(--error) 20%, var(--error-bg)) !important; }
 button.system-button.system-button-danger-solid {
@@ -107,8 +111,8 @@ button.system-button.system-button-danger-solid:hover:not(:disabled) {
     --button-background:var(--surface-bg);
     --button-primary:var(--primary);
   }
-  .app-modal-adaptive button.system-button-primary,
-  .app-modal-adaptive button.system-button:hover:not(:disabled, .system-button-danger) {
+  :is(.app-modal-adaptive, .app-surface-adaptive) button.system-button-primary,
+  :is(.app-modal-adaptive, .app-surface-adaptive) button.system-button:hover:not(:disabled, .system-button-danger) {
     color:#fff !important;
   }
 }

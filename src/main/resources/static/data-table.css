@@ -72,6 +72,7 @@
   font-weight:700;
   text-decoration:none;
 }
+.system-data-table .system-table-link { color:var(--data-table-link-color); }
 .system-data-table button.system-table-link {
   padding:0;
   border:0;
@@ -170,4 +171,8 @@
 }
 .system-data-table thead :is([aria-sort=ascending], [aria-sort=descending]) .system-table-sort::after {
   color:var(--cyan);
+}
+
+@media (prefers-color-scheme: light) {
+  .app-surface-adaptive .table-scroll { background: var(--panel-bg); }
 }

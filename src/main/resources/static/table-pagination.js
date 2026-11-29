@@ -19,6 +19,24 @@ const TablePagination = (() => {
     };
   }
 
+  function largeState(page, size, total) {
+    const pages = total === 0n ? 1n : (total + size - 1n) / size;
+    const current = page < 1n ? 1n : page > pages ? pages : page;
+    const latestStart = pages - BigInt(visiblePages) + 1n;
+    const centered = current - 2n;
+    const bounded = centered < latestStart ? centered : latestStart;
+    const first = bounded > 1n ? bounded : 1n;
+    const end = current * size;
+    return {
+      current,
+      pages,
+      start: total ? (current - 1n) * size + 1n : 0n,
+      end: end < total ? end : total,
+      numbers: Array.from({ length: pages < BigInt(visiblePages) ? Number(pages) : visiblePages },
+        (_, offset) => first + BigInt(offset)),
+    };
+  }
+
   function measureColumnWidths(table) {
     if (!table || table.querySelector('colgroup') || getComputedStyle(table).tableLayout === 'fixed') return null;
     const header = table.tHead?.rows[0];
@@ -52,13 +70,17 @@ const TablePagination = (() => {
     if (!bodyId) return;
     const badge = document.getElementById(`${bodyId}-count`);
     if (!badge) return;
-    badge.textContent = `${total} ${total === 1 ? 'encontrado' : 'encontrados'}`;
+    badge.textContent = `${total} ${(total === 1 || total === 1n) ? 'encontrado' : 'encontrados'}`;
     badge.hidden = false;
   }
 
   function render(target, page, size, total, onChange) {
     const nav = typeof target === 'string' ? document.getElementById(target) : target;
-    const { current, pages, start, end, numbers } = state(page, size, total);
+    const large = typeof total === 'bigint';
+    const unit = large ? 1n : 1;
+    const { current, pages, start, end, numbers } = large
+      ? largeState(BigInt(page), BigInt(size), total)
+      : state(page, size, total);
     const [status, first, previous, ...buttons] = nav.children;
     const [next, last] = buttons.splice(visiblePages);
     const focusedNumber = buttons.find(button => button === document.activeElement);
@@ -69,8 +91,8 @@ const TablePagination = (() => {
     };
     status.textContent = total ? `Exibindo ${start}–${end} de ${total} ${nav.dataset.paginationUnit}` : 'Exibindo 0 de 0 registros';
     for (const [button, destination, disabled] of [
-      [first, 1, current === 1], [previous, current - 1, current === 1],
-      [next, current + 1, current === pages], [last, pages, current === pages]
+      [first, unit, current === unit], [previous, current - unit, current === unit],
+      [next, current + unit, current === pages], [last, pages, current === pages]
     ]) {
       buttonStates.set(button, disabled);
       button.disabled = disabled || nav.dataset.paginationLocked === 'true';
@@ -81,8 +103,8 @@ const TablePagination = (() => {
       button.hidden = number === undefined;
       if (button.hidden) continue;
       button.textContent = String(number);
-      buttonStates.set(button, pages === 1);
-      button.disabled = pages === 1 || nav.dataset.paginationLocked === 'true';
+      buttonStates.set(button, pages === unit);
+      button.disabled = pages === unit || nav.dataset.paginationLocked === 'true';
       button.setAttribute('aria-label', `Página ${number}`);
       if (number === current) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');

@@ -43,6 +43,26 @@ public class HostRepository {
     public List<ManagedHost> all() {
         return jdbc.query("SELECT payload FROM app_host ORDER BY host_id", (rs, n) -> read(rs.getString(1)));
     }
+    public record InventoryInterface(String hostId, String interfaceId, String ip) {}
+
+    public List<InventoryInterface> inventoryInterfaces() {
+        var result = new ArrayList<InventoryInterface>();
+        jdbc.query("SELECT host_id, zabbix_payload FROM app_host WHERE zabbix_payload IS NOT NULL",
+            (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+                String hostId = rs.getString(1);
+                try {
+                    var raw = json.readTree(secrets.decrypt(rs.getString(2)));
+                    for (var port : raw.path("interfaces")) {
+                        String ip = port.path(port.path("useip").asInt(1) == 1 ? "ip" : "dns").asText();
+                        if (!ip.isBlank()) result.add(new InventoryInterface(hostId, port.path("interfaceid").asText(), ip));
+                    }
+                } catch (java.io.IOException ex) {
+                    throw new IllegalStateException("Não foi possível ler as interfaces do inventário local.", ex);
+                }
+            });
+        return result;
+    }
+
     public ManagedHost require(String id) {
         return jdbc.query("SELECT payload FROM app_host WHERE host_id=?", (rs,n) -> read(rs.getString(1)), id)
             .stream().findFirst().orElseThrow(HostRepository::hostNotFound);

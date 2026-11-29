@@ -92,27 +92,28 @@ document.addEventListener('DOMContentLoaded', () => {
     else panel.style.removeProperty('top');
     if (persist) write(`traceone.sidebar.${group.dataset.sidebarGroup}`, String(open));
   };
-  // Resolve the active item from the URL, including the legacy /hosts alias.
   const route = window.location.pathname.replace(/\/$/, '') || '/';
-  sidebar.querySelectorAll('.side-nav a').forEach(link => {
+  const links = [...sidebar.querySelectorAll('.side-nav a')];
+  links.forEach(link => {
     const target = new URL(link.href, window.location.href).pathname;
-    const active = route === target || (['/diagnostico/grupos', '/ap'].includes(target) && route.startsWith(target + '/')) || (target === '/configuracao/zabbix' && route === `${target}/hosts`);
+    const group = link.closest('[data-sidebar-group]');
+    const includesChildren = group || ['/diagnostico/grupos', '/ap'].includes(target);
+    const active = route === target || (includesChildren && route.startsWith(target + '/'));
     link.classList.toggle('active', active);
     if (active) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+
+    if (!group) {
+      link.addEventListener('click', () => {
+        groups.forEach(group => setGroup(group, false));
+      });
+    }
   });
   groups.forEach(group => {
-    const active = !!group.querySelector('[aria-current="page"]');
-    group.classList.toggle('contains-active', active);
-    setGroup(group, !isCollapsed() && (active || read(`traceone.sidebar.${group.dataset.sidebarGroup}`) === 'true'), false);
+    group.classList.toggle('contains-active', !!group.querySelector('[aria-current="page"]'));
     group.querySelector('button').addEventListener('click', () => {
       const open = group.querySelector('button').getAttribute('aria-expanded') !== 'true';
       groups.filter(g => g !== group).forEach(g => setGroup(g, false));
       setGroup(group, open);
-    });
-  });
-  sidebar.querySelectorAll('.side-nav a').forEach(link => {
-    link.addEventListener('click', () => {
-      groups.forEach(group => setGroup(group, false));
     });
   });
   const setDrawer = open => {

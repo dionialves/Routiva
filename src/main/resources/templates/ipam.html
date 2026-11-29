@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <th:block th:replace="~{shell :: security}"></th:block>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IPAM • TraceOne</title><link rel="icon" href="/favicon.svg">
+  <th:block th:replace="~{design-system :: base}"></th:block>
+  <th:block th:replace="~{design-system :: layout}"></th:block>
+  <th:block th:replace="~{design-system :: actions}"></th:block>
+  <th:block th:replace="~{design-system :: dialogStyles}"></th:block>
+  <link rel="stylesheet" href="/availability.css?v=30261127-table-states">
+  <th:block th:replace="~{design-system :: filters}"></th:block>
+  <th:block th:replace="~{design-system :: picker}"></th:block>
+  <link rel="stylesheet" href="/ipam.css?v=29">
+  <script src="/shell.js?v=20261129-submenu" defer></script>
+  <script src="/group-picker.js" defer></script>
+  <th:block th:if="${ipTab}">
+    <link rel="stylesheet" href="/host-menu.css?v=20261117-host-actions">
+    <script src="/host-menu.js?v=20261129-ipam" defer></script>
+  </th:block>
+  <script src="/ipam.js?v=22" defer></script>
+  <th:block th:if="${ipTab and isAdmin}" th:insert="~{host-dialog :: resources}"></th:block>
+</head>
+<body class="availability-dashboard">
+<aside th:replace="~{shell :: sidebar(${(view == 'prefixes' or view == 'prefix') ? 'ipam-prefixes' : 'ipam-vlans'})}"></aside>
+<div class="app-workspace">
+  <header th:replace="~{shell :: topbar}"></header>
+  <main class="page-content availability-page ipam-page" th:classappend="${ipTab ? 'app-surface-adaptive' : (prefixDetailTab ? 'app-surface-adaptive ipam-prefix-detail-page' : null)}">
+    <div class="availability-heading page-action-heading ipam-heading"
+         th:with="title=${view == 'prefixes' ? 'Prefixos' : (view == 'prefix' ? detail.prefix.cidr : (view == 'vlans' ? 'VLANs' : 'VLAN ' + vlan.vid + ' · ' + vlan.name))},
+                  vlanDetails=${view == 'memberships' ? vlan.domain + ' · ' + purposeLabels[vlan.purpose] + ' · ' + statusLabels[vlan.status] + (#strings.isEmpty(vlan.description) ? '' : ' · ' + vlan.description) : null},
+                  description=${view == 'prefixes' ? 'Gerenciamento de prefixos de endereçamento IP' : (view == 'prefix' ? detail.prefix.description : vlanDetails)}">
+      <div th:replace="~{design-system :: breadcrumbHeading('network', ${breadcrumbs}, ${title}, ${description}, ~{ipam-fragments :: prefixTitleStatus})}"></div>
+      <div th:if="${isAdmin}" class="ipam-actions">
+        <th:block th:if="${view == 'prefix'}" th:with="row=${detail.prefix}">
+          <button type="button" class="system-button system-button-primary" data-ipam-edit="address"
+                  th:with="next=${prefixDetailTab ? nextAddresses[row.id] : addressView.nextAddress}"
+                  th:disabled="${next == null}" th:attr="data-address=${next}">
+            <svg th:replace="~{shell :: icon('plus')}"></svg>Add IP Address
+          </button>
+          <button type="button" class="system-button" data-ipam-edit="prefix"
+                  th:attr="data-parent-id=${row.id},data-parent-cidr=${row.cidr}">
+            <svg th:replace="~{shell :: icon('plus')}"></svg>Add Prefixo
+          </button>
+          <button type="button" class="system-button" data-ipam-edit="prefix"
+                  th:attr="data-id=${row.id},data-cidr=${row.cidr},data-purpose=${row.purpose},data-status=${row.status},data-all-usable=${row.allUsable},data-fully-utilized=${row.fullyUtilized},data-vlan-id=${row.vlanId},data-description=${row.description}">
+            <svg th:replace="~{shell :: icon('settings')}"></svg>Editar
+          </button>
+          <button type="button" class="system-button system-button-danger"
+                  th:attr="data-ipam-delete-prefix=${row.id},data-cidr=${row.cidr}">
+            <svg th:replace="~{shell :: icon('trash-2')}"></svg>Delete
+          </button>
+        </th:block>
+        <button th:if="${view == 'memberships'}" type="button" class="system-button" data-ipam-edit="vlan"
+                th:attr="data-id=${vlan.id},data-vid=${vlan.vid},data-domain=${vlan.domain},data-name=${vlan.name},data-purpose=${vlan.purpose},data-status=${vlan.status},data-description=${vlan.description}">
+          <svg th:replace="~{shell :: icon('settings')}"></svg>Editar VLAN
+        </button>
+        <button th:if="${isAdmin and view != 'prefix'}" type="button" class="system-button system-button-primary query-primary-action"
+                th:attr="data-ipam-edit=${view == 'prefixes' ? 'prefix' : (view == 'vlans' ? 'vlan' : 'membership')}">
+          <svg th:replace="~{shell :: icon('plus')}"></svg>
+          <span th:text="${view == 'prefixes' ? 'Novo prefixo' : (view == 'vlans' ? 'Nova VLAN' : 'Adicionar interface')}"></span>
+        </button>
+      </div>
+    </div>
+
+    <section th:unless="${view == 'prefix'}" class="card query-filter-bar" th:classappend="${view == 'prefixes' ? 'ipam-prefix-filters' : null}" aria-label="Pesquisar registros">
+      <div class="query-filter-row">
+        <div class="query-filter-field">
+          <label class="query-filter-label" for="ipam-search"><svg th:replace="~{shell :: icon('search')}"></svg>Pesquisar</label>
+          <input type="search" id="ipam-search" th:placeholder="${view == 'prefixes' ? 'Prefixo ou descrição…' : 'Pesquisar registros'}" autocomplete="off">
+        </div>
+        <th:block th:if="${view == 'prefixes'}">
+          <div class="query-filter-field">
+            <label class="query-filter-label" for="ipam-prefix-status">Status</label>
+            <select id="ipam-prefix-status" data-ipam-filter="status">
+              <option value="">Todos</option>
+              <option value="CONTAINER">Container</option>
+              <option th:each="option : ${statuses}" th:value="${option.name()}" th:text="${option.label}"></option>
+            </select>
+          </div>
+          <div class="query-filter-field">
+            <label class="query-filter-label" for="ipam-purpose-filter">Finalidade</label>
+            <select id="ipam-purpose-filter" data-ipam-filter="purpose">
+              <option value="">Todas</option>
+              <option th:each="option : ${prefixPurposes}" th:value="${option.key}" th:text="${option.value}"></option>
+            </select>
+          </div>
+          <div class="ipam-tree-actions" role="group" aria-label="Árvore de prefixos">
+            <button th:replace="~{design-system :: action('ipam-tree-expand', 'chevron-down', 'Expandir árvore')}"></button>
+            <button th:replace="~{design-system :: action('ipam-tree-collapse', 'chevron-right', 'Recolher árvore')}"></button>
+          </div>
+        </th:block>
+      </div>
+    </section>
+
+    <section th:if="${view == 'prefixes'}" class="card ipam-section ipam-tree ipam-prefix-list" aria-labelledby="ipam-tree-title">
+      <div th:replace="~{design-system :: tableHeading('ipam-tree-title', 'Prefixos', 'network', 'ipam-tree-rows')}"></div>
+      <div th:replace="~{design-system :: dataTableRegion('Prefixos', ~{ipam-fragments :: prefixListRows}, 'hosts-table', '', null, false)}"></div>
+      <nav th:replace="~{design-system :: tablePagination('Paginação dos prefixos', 'ipam-prefix-pagination', 'registros', 'ipam-tree-rows', null)}"></nav>
+    </section>
+
+    <th:block th:if="${view == 'prefix'}">
+      <nav class="analysis-tabs ipam-detail-tabs" aria-label="Detalhes da rede" role="tablist">
+        <a id="ipam-prefix-tab" role="tab" aria-controls="ipam-prefix-panel" th:tabindex="${!ipTab and !rangesTab ? 0 : -1}"
+           th:href="@{/ipam/redes/{id}(id=${detail.prefix.id})}" th:attr="aria-selected=${!ipTab and !rangesTab}">Prefixo</a>
+        <a id="ipam-addresses-tab" role="tab" aria-controls="ipam-addresses-panel" th:tabindex="${ipTab ? 0 : -1}"
+           th:href="@{/ipam/redes/{id}(id=${detail.prefix.id},aba='ips')}" th:attr="aria-selected=${ipTab}">IP Addresses</a>
+        <a id="ipam-ranges-tab" role="tab" aria-controls="ipam-ranges-panel" th:tabindex="${rangesTab ? 0 : -1}"
+           th:href="@{/ipam/redes/{id}(id=${detail.prefix.id},aba='intervalos')}" th:attr="aria-selected=${rangesTab}">Intervalos</a>
+      </nav>
+      <div id="ipam-prefix-panel" role="tabpanel" aria-labelledby="ipam-prefix-tab" th:hidden="${ipTab or rangesTab}">
+      <th:block th:unless="${ipTab or rangesTab}">
+        <section class="card ipam-detail ipam-detail-overview" aria-labelledby="ipam-detail-title"
+                 th:with="row=${detail.prefix},linked=${row.vlanId == null ? null : vlansById[row.vlanId]},meter=${detail.branch or row.fullyUtilized ? detail.allocation : prefixUsage[row.id].utilization()}">
+          <h2 id="ipam-detail-title">Detalhes do prefixo</h2>
+          <dl class="ipam-detail-fields">
+            <div class="ipam-detail-status"><dt><svg th:replace="~{shell :: icon('check-circle')}"></svg>Status</dt>
+              <dd th:text="${statusLabels[row.status] ?: '—'}"></dd></div>
+            <div><dt><svg th:replace="~{shell :: icon('layers')}"></svg>Finalidade</dt>
+              <dd th:text="${prefixPurposes[row.purpose] ?: '—'}"></dd></div>
+            <div><dt><svg th:replace="~{shell :: icon('network')}"></svg>VLAN</dt>
+              <dd><th:block th:replace="~{ipam-fragments :: prefixVlan(${linked})}"></th:block></dd></div>
+            <div><dt><svg th:replace="~{shell :: icon('layers')}"></svg>IPs utilizáveis</dt>
+              <dd th:text="${detail.usable}"></dd></div>
+            <div><dt><svg th:replace="~{shell :: icon('chart-column')}"></svg>Utilização</dt>
+              <dd th:if="${meter.available()}" th:with="percentage=${#strings.replace(meter.label(), ',00%', '%')}">
+                <span th:text="${percentage + (row.fullyUtilized ? ' de ocupação integral' : (detail.branch ? ' em subprefixos' : ' dos IPs'))}"></span>
+                <span class="ipam-detail-utilization-info" tabindex="0" role="img"
+                      th:title="${meter.tooltip()}" th:attr="aria-label=${meter.tooltip()}">
+                  <svg th:replace="~{shell :: icon('info')}"></svg>
+                </span>
+              </dd>
+              <dd th:unless="${meter.available()}">—</dd></div>
+            <div><dt><svg th:replace="~{shell :: icon('file')}"></svg>Descrição</dt>
+              <dd th:text="${#strings.isEmpty(row.description) ? '—' : row.description}"></dd></div>
+          </dl>
+        </section>
+        <section class="card ipam-section ipam-tree ipam-prefix-list" aria-labelledby="ipam-subprefixes-title">
+          <div th:replace="~{design-system :: tableHeading('ipam-subprefixes-title', 'Subprefixos', 'network', 'ipam-tree-rows')}"></div>
+          <div th:replace="~{design-system :: dataTableRegion('Subprefixos', ~{ipam-fragments :: prefixListRows}, 'hosts-table', '', null, false)}"></div>
+          <nav th:replace="~{design-system :: tablePagination('Paginação dos subprefixos', 'ipam-prefix-pagination', 'registros', 'ipam-tree-rows', null)}"></nav>
+        </section>
+      </th:block>
+      </div>
+      <div id="ipam-addresses-panel" role="tabpanel" aria-labelledby="ipam-addresses-tab" th:hidden="${!ipTab}">
+        <th:block th:if="${ipTab}" th:insert="~{ipam-fragments :: addressTable}"></th:block>
+      </div>
+      <div id="ipam-ranges-panel" role="tabpanel" aria-labelledby="ipam-ranges-tab" th:hidden="${!rangesTab}">
+        <p class="card ipam-detail">O gerenciamento de intervalos ainda não está disponível.</p>
+      </div>
+    </th:block>
+    <section th:if="${view == 'vlans'}" class="card ipam-section" aria-labelledby="ipam-list-title">
+      <div th:replace="~{design-system :: tableHeading('ipam-list-title', 'VLANs cadastradas', 'network', 'ipam-rows')}"></div>
+      <th:block th:if="${view == 'vlans'}"><div th:replace="~{design-system :: dataTable('VLANs cadastradas', ~{ipam-fragments :: vlanRows})}"></div></th:block>
+      <nav th:replace="~{design-system :: tablePagination('Paginação do IPAM', 'ipam-pagination', 'registros', 'ipam-rows', 25)}"></nav>
+    </section>
+
+    <th:block th:if="${view == 'memberships'}">
+      <section class="card ipam-section" aria-labelledby="ipam-interfaces-title">
+        <div th:replace="~{design-system :: tableHeading('ipam-interfaces-title', 'Equipamentos e interfaces', 'network', 'ipam-rows')}"></div>
+        <div th:replace="~{design-system :: dataTable('Equipamentos e interfaces', ~{ipam-fragments :: membershipRows})}"></div>
+        <nav th:replace="~{design-system :: tablePagination('Paginação de interfaces', 'ipam-pagination', 'interfaces', 'ipam-rows', 25)}"></nav>
+      </section>
+      <section class="card ipam-section" aria-labelledby="ipam-linked-title">
+        <div th:replace="~{design-system :: tableHeading('ipam-linked-title', 'Redes IP vinculadas', 'network', 'ipam-linked-rows')}"></div>
+        <div th:replace="~{design-system :: dataTable('Redes IP vinculadas', ~{ipam-fragments :: prefixRows})}"></div>
+        <nav th:replace="~{design-system :: tablePagination('Paginação de redes vinculadas', 'ipam-linked-pagination', 'redes', 'ipam-linked-rows', 25)}"></nav>
+      </section>
+    </th:block>
+  </main>
+</div>
+
+<th:block th:if="${isAdmin or ipTab}">
+  <div th:replace="~{design-system :: modalDialog('ipam-dialog', 'ipam-dialog-title', null, ~{ipam-fragments :: editor}, 'app-modal-adaptive')}"></div>
+</th:block>
+<th:block th:if="${ipTab and isAdmin}" th:insert="~{host-dialog :: dialogs}"></th:block>
+</body>
+</html>
