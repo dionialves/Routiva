@@ -17,9 +17,9 @@
 <span th:fragment="prefixStatus(statusCode)" th:class="|ipam-prefix-badge ipam-prefix-status-${statusCode}|"
       th:text="${statusCode == 'CONTAINER' ? 'Container' : (statusLabels.get(statusCode) ?: '—')}"></span>
 
-<th:block th:fragment="prefixVlan(linked)">
+<th:block th:fragment="prefixVlan(linked, showName)">
   <a th:if="${linked != null}" class="system-table-link" th:href="@{/ipam/vlans/{id}(id=${linked.id})}"
-     th:text="${linked.vid + ' — ' + linked.name}"></a>
+     th:text="${showName ? linked.vid + ' — ' + linked.name : linked.vid}"></a>
   <span th:if="${linked == null}">—</span>
 </th:block>
 
@@ -60,7 +60,7 @@
         <th:block th:replace="~{ipam-fragments :: utilization(${meter})}"></th:block>
       </td>
       <td th:attr="data-sort-value=${linked?.vid ?: '—'}">
-        <th:block th:replace="~{ipam-fragments :: prefixVlan(${linked})}"></th:block>
+        <th:block th:replace="~{ipam-fragments :: prefixVlan(${linked}, false)}"></th:block>
       </td>
       <td><span class="ipam-address-description" th:title="${row.description}"
           th:text="${#strings.isEmpty(row.description) ? '—' : row.description}"></span></td>

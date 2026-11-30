@@ -5,9 +5,12 @@ import br.com.scriptping.availability.AvailabilitySnapshotCache;
 import br.com.scriptping.availability.PacketLossPolicy;
 import br.com.scriptping.zabbix.Host;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.server.ResponseStatusException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.web.bind.annotation.*;
 
@@ -125,5 +128,16 @@ public class NetworkMapController {
     @PostMapping
     public Saved save(@RequestBody Saved input) throws JsonProcessingException {
         return service.save(input);
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, String>> validationError(ResponseStatusException error) {
+        String message = error.getReason() == null ? "Não foi possível concluir a operação." : error.getReason();
+        return ResponseEntity.status(error.getStatusCode()).body(Map.of("message", message));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, String>> unreadableRequest() {
+        return ResponseEntity.badRequest().body(Map.of("message", "Os dados enviados têm um formato inválido."));
     }
 }

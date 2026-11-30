@@ -98,9 +98,13 @@ async function api(path, body) {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
   };
   const response = await fetch('/api/maps' + path, options);
-  if (!response.ok) throw new Error(response.status === 409
-    ? 'Outra edição foi salva. Recarregue a página para abrir a versão atual.'
-    : 'Falha ao consultar ou salvar os dados.');
+  if (response.status === 409) {
+    throw new Error('Outra edição foi salva. Recarregue a página para abrir a versão atual.');
+  }
+  if (!response.ok) {
+    const error = response.status === 400 ? await response.json().catch(() => null) : null;
+    throw new Error(error?.message || 'Falha ao consultar ou salvar os dados.');
+  }
   return response.json();
 }
 
@@ -1515,11 +1519,12 @@ function interfaceAlreadyUsed(node, hostId, name, target, connector = mappedInte
   return current.layout.links.some(link => {
     if (link === target) return false;
     const c = link.connection;
-    if (c && ((c.hostA === hostId && c.interfaceA === name) || (c.hostB === hostId && c.interfaceB === name))) return true;
-    return ['from', 'to'].some(side => {
-      const element = current.layout.nodes.find(candidate => candidate.id === link[side]);
-      const port = element?.ports?.find(port => port.id === link[side + 'Port']);
-      return element?.hostId === hostId && port?.name === name;
+    if (c && ((link.from === node.id && c.hostA === hostId && c.interfaceA === name)
+      || (link.to === node.id && c.hostB === hostId && c.interfaceB === name))) return true;
+    return node.hostId === hostId && ['from', 'to'].some(side => {
+      if (link[side] !== node.id) return false;
+      const port = node.ports?.find(port => port.id === link[side + 'Port']);
+      return port?.name === name;
     });
   });
 }
@@ -1591,8 +1596,12 @@ $('link-form').onsubmit = async event => {
       if (!name || !interfaceA || !interfaceB) throw new Error('Preencha o nome e as duas interfaces.');
       if (duplicateGroupLink(linkEndpointDraft(), {hostA, hostB, interfaceA, interfaceB}, target))
         throw new Error('Já existe uma conexão entre essas mesmas interfaces.');
-      if (interfaceAlreadyUsed(a, hostA, interfaceA, target) || interfaceAlreadyUsed(b, hostB, interfaceB, target))
-        throw new Error('Uma das interfaces já está em uso em outra conexão do mapa.');
+      for (const [node, hostId, interfaceName] of [[a, hostA, interfaceA], [b, hostB, interfaceB]]) {
+        if (interfaceAlreadyUsed(node, hostId, interfaceName, target)) {
+          const hostName = inventory.find(host => host.id === hostId)?.name || hostId;
+          throw new Error(`A interface ${interfaceName} de ${hostName} já está em uso em outra conexão do mapa.`);
+        }
+      }
       const existing = connectionDefinitions.find(c => c.id === target.mappedConnectionId);
       if (!existing || existing.name !== name || existing.interfaceA !== interfaceA || existing.interfaceB !== interfaceB || existing.hostA !== hostA || existing.hostB !== hostB) {
         savingConnection = true;
@@ -2073,7 +2082,10 @@ $('save').onclick = async () => {
   $('save').setAttribute('aria-busy', 'true');
   $('save-label').textContent = 'Salvando…';
   try { openMap(await persist({...current, layout:layoutForSave()})); window.notify('Mapa salvo.'); }
-  catch (error) { $('status').textContent = error.message; }
+  catch (error) {
+    $('status').textContent = error.message;
+    window.notify(error.message, 'error');
+  }
   finally {
     $('workspace').inert = false;
     $('save').disabled = false;

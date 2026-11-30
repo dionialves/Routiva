@@ -114,7 +114,13 @@ class NetworkMapPersistenceTests {
             var reused = new Link("group", "b", null, null, "straight", List.of(), "straight", "c4", shared);
             assertThatThrownBy(() -> service.save(new Saved(null, 0, new Layout("Porta ocupada", null, 0,
                 List.of(a, b), List.of(first, reused)), null))).isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("já está em uso");
+                .hasMessageContaining("A interface ether1 de Host A já está em uso");
+            var hostElement = new Node("host-a", null, "ha", null, "Host A", 0, 0, null,
+                "circle", List.of(), List.of(), false, null, null);
+            var separate = new Link("host-a", "b", null, null, "straight", List.of(), "straight", "c4", shared);
+            assertThat(service.save(new Saved(null, 0, new Layout("Elementos distintos", null, 0,
+                List.of(a, hostElement, b), List.of(first, separate)), null)).layout().links())
+                .containsExactly(first, separate);
             var pon = groupWithInterfaces(List.of(new LinkInterface("ha", "ether1", "pon", "unknown")));
             assertThat(service.save(new Saved(null, 0, new Layout("PON compartilhada", null, 0,
                 List.of(pon, b), List.of(first, reused)), null)).layout().links()).containsExactly(first, reused);

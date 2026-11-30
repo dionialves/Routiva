@@ -119,7 +119,7 @@
             <div><dt><svg th:replace="~{shell :: icon('layers')}"></svg>Finalidade</dt>
               <dd th:text="${prefixPurposes[row.purpose] ?: '—'}"></dd></div>
             <div><dt><svg th:replace="~{shell :: icon('network')}"></svg>VLAN</dt>
-              <dd><th:block th:replace="~{ipam-fragments :: prefixVlan(${linked})}"></th:block></dd></div>
+              <dd><th:block th:replace="~{ipam-fragments :: prefixVlan(${linked}, true)}"></th:block></dd></div>
             <div><dt><svg th:replace="~{shell :: icon('layers')}"></svg>IPs utilizáveis</dt>
               <dd th:text="${detail.usable}"></dd></div>
             <div><dt><svg th:replace="~{shell :: icon('chart-column')}"></svg>Utilização</dt>

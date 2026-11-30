@@ -223,9 +223,9 @@ public class NetworkMapService {
             if (link.connection() != null) {
                 var c = link.connection();
                 if (!mappedInterfaceIsPon(nodes.get(link.from()), c.hostA(), c.interfaceA(), nodes))
-                    usedInterfaces.add(List.of(c.hostA(), c.interfaceA()));
+                    usedInterfaces.add(List.of(link.from(), c.hostA(), c.interfaceA()));
                 if (!mappedInterfaceIsPon(nodes.get(link.to()), c.hostB(), c.interfaceB(), nodes))
-                    usedInterfaces.add(List.of(c.hostB(), c.interfaceB()));
+                    usedInterfaces.add(List.of(link.to(), c.hostB(), c.interfaceB()));
             }
             for (var point : link.points()) {
                 if (point == null || !Double.isFinite(point.x()) || !Double.isFinite(point.y())) throw invalid();
@@ -247,15 +247,17 @@ public class NetworkMapService {
                     .filter(candidate -> candidate.id().equals(endpoint.get(1))).findFirst()
                     .orElseThrow(this::invalid);
                 if (!"pon".equals(port.connector())) {
-                    if (!occupied.add(endpoint)) throw invalid();
                     var element = nodes.get(endpoint.get(0));
+                    if (!occupied.add(endpoint))
+                        throw interfaceInUse(element.hostId(), element.name(),
+                            port.name() == null || port.name().isBlank() ? port.id() : port.name());
                     if (element.hostId() != null && port.name() != null && !port.name().isBlank())
-                        usedInterfaces.add(List.of(element.hostId(), port.name()));
+                        usedInterfaces.add(List.of(element.id(), element.hostId(), port.name()));
                 }
             }
             for (var iface : usedInterfaces) {
                 if (!occupiedInterfaces.add(iface))
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Uma das interfaces já está em uso em outra conexão do mapa.");
+                    throw interfaceInUse(iface.get(1), iface.get(1), iface.get(2));
             }
         }
         long now = System.currentTimeMillis();
@@ -267,6 +269,13 @@ public class NetworkMapService {
         }
         if (repository.updateLayout(input.id(), input.revision(), data, now) != 1) throw new ResponseStatusException(HttpStatus.CONFLICT);
         return new Saved(input.id(), input.revision() + 1, layout, now);
+    }
+
+    private ResponseStatusException interfaceInUse(String hostId, String fallbackName, String interfaceName) {
+        String hostName = inventory.hosts().stream().filter(host -> host.id().equals(hostId))
+            .map(Host::name).filter(name -> name != null && !name.isBlank()).findFirst().orElse(fallbackName);
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST,
+            "A interface %s de %s já está em uso em outra conexão do mapa.".formatted(interfaceName, hostName));
     }
 
     private void validateHierarchy(Saved input, List<NetworkMapEntity> hierarchy) throws JsonProcessingException {
