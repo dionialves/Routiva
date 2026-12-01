@@ -569,3 +569,60 @@ tr[data-purpose="MANAGEMENT"] .ipam-prefix-purpose { color: #c4a5f4; }
     --ipam-control-border: var(--border-strong);
   }
 }
+
+.ipam-scan-tabs {
+  margin-inline: 24px;
+}
+
+#ipam-scan-form :is([role="tabpanel"], .system-button)[hidden] {
+  display: none;
+}
+
+#ipam-scan-config p { margin: 0; }
+
+.ipam-fields .ipam-rule-editor {
+  grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr) auto;
+  align-items: end;
+  margin-bottom: 0;
+}
+
+#ipam-scan-config .ipam-rule-editor label { margin-bottom: 0; }
+
+.ipam-rule-editor legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.ipam-configured-rules {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+
+.ipam-rule-table {
+  table-layout: fixed;
+  width: 100%;
+  --data-table-min-width: 390px;
+}
+
+.ipam-rule-number { width: 48px; }
+.ipam-rule-operator { width: 28%; }
+.ipam-rule-actions { width: 112px; }
+
+.ipam-rule-table :is(th, td) { white-space: nowrap; }
+.ipam-rule-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ipam-rule-table .ipam-actions {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+}
+
+@media (max-width: 600px) {
+  .ipam-fields .ipam-rule-editor { grid-template-columns: minmax(0, 1fr); }
+}

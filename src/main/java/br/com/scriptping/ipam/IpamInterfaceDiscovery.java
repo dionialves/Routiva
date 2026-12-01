@@ -42,11 +42,12 @@ class IpamInterfaceDiscovery {
     private final ObjectMapper json;
     private final IpamAddressRepository addresses;
     private final TransactionTemplate transactions;
+    private final IpamDiscoveryRules discoveryRules;
     private final Set<String> scanning = ConcurrentHashMap.newKeySet();
 
     IpamInterfaceDiscovery(HostRepository hosts, HostConnections connections, UbiquitiSsh ssh,
                            MimosaHttps mimosa, ObjectMapper json, IpamAddressRepository addresses,
-                           TransactionTemplate transactions) {
+                           TransactionTemplate transactions, IpamDiscoveryRules discoveryRules) {
         this.hosts = hosts;
         this.connections = connections;
         this.ssh = ssh;
@@ -54,6 +55,7 @@ class IpamInterfaceDiscovery {
         this.json = json;
         this.addresses = addresses;
         this.transactions = transactions;
+        this.discoveryRules = discoveryRules;
     }
 
     record Result(List<IpamAddressRepository.Discovered> rows, boolean ipv6Read, boolean zabbixFallback, boolean vlanRead) {
@@ -87,7 +89,7 @@ class IpamInterfaceDiscovery {
         }
         try {
             if (missingCredentials(saved)) {
-                return zabbixAddress(hostId);
+                return applyRules(zabbixAddress(hostId));
             }
             String manufacturer = saved.manufacturer();
             if (!supports(manufacturer)) {
@@ -99,10 +101,10 @@ class IpamInterfaceDiscovery {
             try {
                 credentials = routerOs ? connections.requireSsh(target, saved) : connections.require(target, saved);
             } catch (ResponseStatusException ex) {
-                if (fallbackOnAuthFailure && ex.getStatusCode().equals(HttpStatus.CONFLICT)) return zabbixAddress(hostId);
+                if (fallbackOnAuthFailure && ex.getStatusCode().equals(HttpStatus.CONFLICT)) return applyRules(zabbixAddress(hostId));
                 throw ex;
             } catch (IllegalStateException ex) {
-                if (fallbackOnAuthFailure) return zabbixAddress(hostId);
+                if (fallbackOnAuthFailure) return applyRules(zabbixAddress(hostId));
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Não foi possível ler a senha cadastrada. Confira a chave de proteção do app ou informe a senha novamente no host.", ex);
             }
@@ -122,7 +124,7 @@ class IpamInterfaceDiscovery {
                 if (fallbackOnAuthFailure && (ex instanceof MimosaHttps.AuthenticationRejected
                     || ex instanceof com.jcraft.jsch.JSchException && ex.getMessage() != null
                         && ex.getMessage().startsWith("Auth fail for methods '"))) {
-                    return zabbixAddress(hostId);
+                    return applyRules(zabbixAddress(hostId));
                 }
                 if (routerOs) {
                     throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
@@ -142,11 +144,19 @@ class IpamInterfaceDiscovery {
                     "Falha ao ler endereços ou VLANs de " + manufacturer + " via " + protocol + " na porta "
                         + credentials.port() + ". Verifique a conexão, as credenciais e as permissões de consulta.");
             }
-            LOG.info("Descoberta IPAM do host {} concluída: {} endereços encontrados", hostId, result.rows().size());
-            return result;
+            return applyRules(result);
         } finally {
             scanning.remove(hostId);
         }
+    }
+
+    private Result applyRules(Result result) {
+        var configuration = discoveryRules.configuration();
+        if (configuration.rules().isEmpty()) return result;
+        var rows = result.rows().stream()
+            .filter(row -> configuration.rules().stream().noneMatch(rule -> rule.matches(row.interfaceName())))
+            .toList();
+        return new Result(rows, result.ipv6Read(), result.zabbixFallback(), result.vlanRead());
     }
 
     private Result zabbixAddress(String hostId) {

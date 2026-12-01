@@ -81,11 +81,211 @@
   let token;
   let busy = false;
 
-  document.getElementById('ipam-scan-open').addEventListener('click', () => dialog.showModal());
+  const tabs = [...form.querySelectorAll('[role=tab]')];
+  const [scanTab, configTab] = tabs;
+  const operator = document.getElementById('ipam-scan-rule-operator');
+  const value = document.getElementById('ipam-scan-rule-value');
+  const addRule = document.getElementById('ipam-scan-rule-add');
+  const ruleList = document.getElementById('ipam-scan-rule-list');
+  const ruleRow = document.getElementById('ipam-scan-rule-row');
+  const rulesError = document.getElementById('ipam-scan-rules-error');
+  const saveRules = document.getElementById('ipam-scan-rules-save');
+  const cancelEdit = document.getElementById('ipam-scan-rule-edit-cancel');
+  const editorTitle = document.getElementById('ipam-rule-editor-title');
+  const ruleHelp = document.getElementById('ipam-scan-rule-help');
+  const operatorLabels = new Map([...operator.options].map(option => [option.value, option.text]));
+  const operatorHelp = {
+    NOT_EQUALS: 'Use com cuidado. Esta regra pode excluir muitas interfaces, pois ignora todos os nomes diferentes do valor informado.',
+    NOT_CONTAINS: 'Use com cuidado. Esta regra pode excluir muitas interfaces, pois ignora todos os nomes que não contêm o valor informado.',
+  };
+  let originalRules;
+  let draftRules = [];
+  let editingRule;
+  let opening = 0;
+  let activeTab = scanTab;
+  let loadingRules = false;
+  let savingRules = false;
+
+  function selectTab(tab) {
+    if (busy || savingRules || tab === activeTab) return;
+    activeTab = tab;
+    for (const item of tabs) {
+      const selected = item === tab;
+      item.setAttribute('aria-selected', selected);
+      item.tabIndex = selected ? 0 : -1;
+      document.getElementById(item.getAttribute('aria-controls')).hidden = !selected;
+    }
+    submit.hidden = include.hidden = tab === configTab;
+    saveRules.hidden = tab !== configTab;
+    if (tab === configTab && !originalRules) loadRules();
+  }
+
+  for (const tab of tabs) {
+    tab.addEventListener('click', () => selectTab(tab));
+    tab.addEventListener('keydown', event => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const next = event.key === 'Home' ? scanTab : event.key === 'End' ? configTab
+        : tab === scanTab ? configTab : scanTab;
+      selectTab(next);
+      activeTab.focus();
+    });
+  }
+
+  function showRulesError(message) {
+    rulesError.textContent = message;
+    rulesError.hidden = false;
+  }
+
+  function syncRulesControls() {
+    const locked = !originalRules || savingRules;
+    operator.disabled = value.disabled = cancelEdit.disabled = locked;
+    addRule.disabled = locked || !operator.value || !value.value.trim();
+    saveRules.disabled = locked || editingRule !== undefined ||
+      JSON.stringify(draftRules) === JSON.stringify(originalRules.rules);
+    close.disabled = cancel.disabled = savingRules;
+    for (const button of ruleList.querySelectorAll('button')) button.disabled = locked;
+    cancelEdit.hidden = editingRule === undefined;
+    editorTitle.textContent = addRule.querySelector('span').textContent =
+      editingRule === undefined ? 'Adicionar regra' : 'Atualizar regra';
+    ruleHelp.textContent = operatorHelp[operator.value] ?? '';
+    ruleHelp.hidden = !ruleHelp.textContent;
+  }
+
+  function resetRuleEditor() {
+    editingRule = undefined;
+    value.value = '';
+    rulesError.hidden = true;
+    syncRulesControls();
+  }
+
+  function renderRules() {
+    const rows = draftRules.map((rule, index) => {
+      const row = ruleRow.content.firstElementChild.cloneNode(true);
+      row.cells[0].textContent = index + 1;
+      const [operatorText, valueText] = row.querySelectorAll('.ipam-rule-text');
+      operatorText.title = operatorText.textContent = operatorLabels.get(rule.operator);
+      valueText.title = valueText.textContent = rule.value;
+      const [edit, remove] = row.querySelectorAll('button');
+      edit.setAttribute('aria-label', `Editar regra ${index + 1}`);
+      remove.setAttribute('aria-label', `Excluir regra ${index + 1}`);
+      edit.addEventListener('click', () => {
+        editingRule = rule;
+        operator.value = rule.operator;
+        value.value = rule.value;
+        rulesError.hidden = true;
+        syncRulesControls();
+        value.focus();
+      });
+      remove.addEventListener('click', () => {
+        if (!window.confirm(`Confirma a exclusão da regra ${index + 1}?`)) return;
+        draftRules.splice(index, 1);
+        if (editingRule === rule) resetRuleEditor();
+        renderRules();
+        operator.focus();
+      });
+      return row;
+    });
+    ruleList.replaceChildren(...rows);
+    TableState.done(ruleList.id, 'Nenhuma regra cadastrada.');
+    syncRulesControls();
+  }
+
+  async function loadRules() {
+    if (loadingRules) return;
+    const currentOpening = opening;
+    loadingRules = true;
+    TableState.loading(ruleList.id);
+    try {
+      const response = await fetch(form.dataset.rulesUrl, { cache: 'no-store' });
+      if (!response.ok) throw new Error();
+      const configuration = await response.json();
+      if (opening !== currentOpening || !dialog.open) return;
+      originalRules = configuration;
+      draftRules = [...configuration.rules];
+      renderRules();
+    } catch {
+      if (opening === currentOpening && dialog.open) {
+        TableState.error(ruleList.id, 'Não foi possível carregar as regras.');
+      }
+    } finally {
+      if (opening === currentOpening) loadingRules = false;
+    }
+  }
+
+  saveRules.addEventListener('click', async () => {
+    if (saveRules.disabled) return;
+    savingRules = true;
+    rulesError.hidden = true;
+    syncRulesControls();
+    saveRules.classList.add('system-button-loading');
+    saveRules.setAttribute('aria-busy', 'true');
+    try {
+      const response = await fetch(form.dataset.rulesUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          revision: originalRules.revision,
+          rules: draftRules,
+        }),
+      });
+      if (response.status !== 204) {
+        const type = response.headers.get('content-type') ?? '';
+        throw new Error(type.startsWith('text/plain') ? await response.text() : '');
+      }
+      dialog.close();
+    } catch (failure) {
+      showRulesError(failure.message || 'Não foi possível salvar as regras.');
+    } finally {
+      savingRules = false;
+      saveRules.classList.remove('system-button-loading');
+      saveRules.removeAttribute('aria-busy');
+      syncRulesControls();
+    }
+  });
+
+  addRule.addEventListener('click', () => {
+    const rule = { operator: operator.value, value: value.value.trim() };
+    if (draftRules.some(item => item !== editingRule &&
+      item.operator === rule.operator && item.value === rule.value)) {
+      showRulesError('Esta regra já está cadastrada.');
+      value.focus();
+      return;
+    }
+    if (editingRule) draftRules[draftRules.indexOf(editingRule)] = rule;
+    else draftRules.push(rule);
+    resetRuleEditor();
+    renderRules();
+    value.focus();
+  });
+
+  cancelEdit.addEventListener('click', () => {
+    resetRuleEditor();
+    value.focus();
+  });
+  operator.addEventListener('change', syncRulesControls);
+  value.addEventListener('input', syncRulesControls);
+  value.addEventListener('keydown', event => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    addRule.click();
+  });
+
+  document.getElementById('ipam-scan-open').addEventListener('click', () => {
+    opening++;
+    loadingRules = false;
+    originalRules = undefined;
+    draftRules = [];
+    operator.selectedIndex = 0;
+    ruleList.replaceChildren();
+    resetRuleEditor();
+    dialog.showModal();
+    if (activeTab === configTab) loadRules();
+  });
   close.addEventListener('click', () => dialog.close());
   cancel.addEventListener('click', () => dialog.close());
   dialog.addEventListener('cancel', event => {
-    if (busy) event.preventDefault();
+    if (busy || savingRules) event.preventDefault();
   });
   if (!host) {
     form.addEventListener('submit', event => event.preventDefault());
@@ -150,7 +350,7 @@
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (busy || !host.value) return;
+    if (busy || activeTab === configTab || !host.value) return;
     const params = new URLSearchParams({ hostId: host.value });
     clearResults();
     setBusy(true, submit, 'Escaneando...');

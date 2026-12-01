@@ -314,6 +314,76 @@ class IpamTests {
             IpamInterfaceDiscovery.parse("321", "IPAM-BEGIN\n10.20.8.10/24\tGerência POP", Map.of()));
     }
 
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void discoveryRulesExcludePppoeFromPreviewAndScheduledImport() throws Exception {
+        hosts.put(new ManagedHost("321", "router", "Roteador", List.of(), List.of(), null,
+            "192.0.2.3", "", true, "161", 2, "", true, null, true, 0, 0, "", ""));
+        jdbc.update("""
+            INSERT INTO host_authentication (host_id, manufacturer, api_login, api_password, enabled, connection_status, verified_ip)
+            VALUES ('321', 'MikroTik', 'teste', ?, TRUE, 'ACTIVE', '192.0.2.3')
+            """, secrets.encrypt("teste"));
+        jdbc.update("UPDATE app_host SET ssh_port=2300 WHERE host_id='321'");
+        var link = org.mockito.Mockito.mock(br.com.scriptping.ubiquiti.UbiquitiSsh.Link.class);
+        when(ssh.connect("192.0.2.3", new br.com.scriptping.equipment.EquipmentProvider.Connection("teste", "teste", 2300)))
+            .thenReturn(link);
+        when(link.routerOsVlans()).thenReturn("IPAM-BEGIN\nIPAM-END\n");
+        when(link.routerOsAddresses(false)).thenReturn("""
+            IPAM-BEGIN
+            10.20.8.10/24\tbridge
+            10.20.8.11/24\t<pppoe-cliente>
+            IPAM-END
+            """);
+        when(link.routerOsAddresses(true)).thenReturn("IPAM-BEGIN\nIPAM-END\n");
+
+        assertThat(page("/ipam/ipaddresses")).contains("ipam-scan-config-tab", "&lt;pppoe-*")
+            .doesNotContain("ipam-scan-rules-enabled");
+        String rules = "/api/ipam/interface-discovery/rules";
+        jdbc.update("""
+            INSERT INTO ipam_discovery_rule (operator, operand)
+            VALUES ('PATTERN', '<pppoe-*'), ('PATTERN', '<pppoe-*')
+            """);
+        long revision = jdbc.queryForObject("SELECT revision FROM ipam_discovery_settings", Long.class);
+        mvc.perform(get(rules))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.rules.length()").value(1))
+            .andExpect(jsonPath("$.rules[0].value").value("<pppoe-*"));
+
+        preview(new MockHttpSession(), 1, true);
+        tasks.require("ipam-host-discovery").execute(Map.of());
+        assertThat(jdbc.queryForList("SELECT interface_name FROM ipam_discovered_address WHERE host_id='321'", String.class))
+            .containsExactly("bridge");
+
+        String excludeBoth = """
+            {"revision":%d,"rules":[
+                {"operator":"PATTERN","value":"<pppoe-*"},
+                {"operator":"EQUALS","value":"bridge"}
+            ]}
+            """.formatted(revision);
+        mvc.perform(put(rules).with(csrf()).contentType("application/json").content(excludeBoth))
+            .andExpect(status().isNoContent());
+        preview(new MockHttpSession(), 0, true);
+        mvc.perform(put(rules).with(csrf()).contentType("application/json").content("""
+            {"revision":%d,"rules":[
+                {"operator":"EQUALS","value":"bridge"},
+                {"operator":"EQUALS","value":" bridge "}
+            ]}
+            """.formatted(revision + 1)))
+            .andExpect(status().isBadRequest());
+        preview(new MockHttpSession(), 0, true);
+        mvc.perform(put(rules).with(csrf()).contentType("application/json").content(excludeBoth))
+            .andExpect(status().isConflict());
+
+        mvc.perform(put(rules).with(csrf()).contentType("application/json").content("""
+            {"revision":%d,"rules":[]}
+            """.formatted(revision + 1)))
+            .andExpect(status().isNoContent());
+        preview(new MockHttpSession(), 2, true);
+        tasks.require("ipam-host-discovery").execute(Map.of());
+        assertThat(jdbc.queryForList("SELECT interface_name FROM ipam_discovered_address WHERE host_id='321'", String.class))
+            .containsExactlyInAnyOrder("bridge", "<pppoe-cliente>");
+    }
+
     private String preview(MockHttpSession session, int rows, boolean ipv6Read) throws Exception {
         String body = mvc.perform(post("/api/ipam/interface-discovery").session(session).with(csrf()).param("hostId", "321"))
             .andExpect(status().isOk())

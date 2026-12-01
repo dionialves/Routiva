@@ -7,9 +7,10 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.List;
 import java.util.stream.Collectors;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.server.ResponseStatusException;
@@ -32,15 +34,17 @@ class IpamInterfaceController {
     private final IpamAddressRepository addresses;
     private final IpamRepository ipam;
     private final IpamInterfaceDiscovery discovery;
+    private final IpamDiscoveryRules discoveryRules;
     private final DateTimeFormatter readDate;
 
     IpamInterfaceController(HostRepository hosts, IpamAddressRepository addresses, IpamRepository ipam,
-                            IpamInterfaceDiscovery discovery,
+                            IpamInterfaceDiscovery discovery, IpamDiscoveryRules discoveryRules,
                             @Value("${spring.jackson.time-zone:America/Sao_Paulo}") String zone) {
         this.hosts = hosts;
         this.addresses = addresses;
         this.ipam = ipam;
         this.discovery = discovery;
+        this.discoveryRules = discoveryRules;
         this.readDate = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss").withZone(ZoneId.of(zone));
     }
 
@@ -215,6 +219,35 @@ class IpamInterfaceController {
     record ScanPreview(String token, List<ScanRow> rows, boolean ipv6Read, boolean zabbixFallback, boolean vlanRead) {}
     record Inclusion(String token, List<Integer> selected) {}
     record InclusionResult(int inserted) {}
+
+    record RulesUpdate(Long revision, List<IpamDiscoveryRules.Rule> rules) {}
+
+    @GetMapping("/api/ipam/interface-discovery/rules")
+    ResponseEntity<IpamDiscoveryRules.Configuration> discoveryRules() {
+        return ResponseEntity.ok(discoveryRules.configuration());
+    }
+
+    @PutMapping("/api/ipam/interface-discovery/rules")
+    ResponseEntity<?> saveDiscoveryRules(@RequestBody RulesUpdate update, HttpSession session) {
+        if (update.revision() == null || update.rules() == null) {
+            return ResponseEntity.badRequest().body("Informe a configuração completa das regras.");
+        }
+        var rules = new LinkedHashSet<IpamDiscoveryRules.Rule>();
+        for (var rule : update.rules()) {
+            if (rule == null || rule.operator() == null || rule.value() == null || rule.value().isBlank()
+                || rule.value().length() > 255 || rule.value().indexOf(0) >= 0) {
+                return ResponseEntity.badRequest().body("Informe um operador e um valor de até 255 caracteres.");
+            }
+            if (!rules.add(new IpamDiscoveryRules.Rule(rule.operator(), rule.value().strip()))) {
+                return ResponseEntity.badRequest().body("Há regras duplicadas na configuração.");
+            }
+        }
+        if (!discoveryRules.save(update.revision(), List.copyOf(rules))) {
+            return ResponseEntity.status(409).body("A configuração foi alterada em outra sessão. Reabra o modal para carregar a versão atual.");
+        }
+        session.removeAttribute(PENDING_SCAN);
+        return ResponseEntity.noContent().build();
+    }
 
     @PostMapping("/api/ipam/interface-discovery")
     ResponseEntity<?> scan(@RequestParam String hostId, HttpSession session) {

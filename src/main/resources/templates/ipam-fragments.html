@@ -413,9 +413,13 @@
 </td>
 <th:block th:fragment="discoveryForm">
   <form id="ipam-scan-form" class="form-dialog-frame" method="post" th:action="@{/api/ipam/interface-discovery}"
-        th:attr="data-include-url=@{/api/ipam/interface-discovery/include},data-rows-url=@{/ipam/ipaddresses/rows}">
+        th:attr="data-rules-url=@{/api/ipam/interface-discovery/rules},data-include-url=@{/api/ipam/interface-discovery/include},data-rows-url=@{/ipam/ipaddresses/rows}">
     <header th:replace="~{design-system :: modalHeader('ipam-scan-title', 'Escanear host', null, null, 'search', 'ipam-scan-close', 'Fechar')}"></header>
-    <div class="form-dialog-content ipam-address-dialog-content">
+    <div class="analysis-tabs ipam-scan-tabs" role="tablist" aria-label="Escaneamento de host">
+      <button type="button" id="ipam-scan-tab" role="tab" aria-selected="true" aria-controls="ipam-scan-panel">Escaneamento</button>
+      <button type="button" id="ipam-scan-config-tab" role="tab" aria-selected="false" aria-controls="ipam-scan-config" tabindex="-1">Configuração</button>
+    </div>
+    <div id="ipam-scan-panel" class="form-dialog-content ipam-address-dialog-content" role="tabpanel" aria-labelledby="ipam-scan-tab">
       <section th:replace="~{design-system :: formSection('ipam-scan-equipment-title', 'Equipamento', 'server', ~{ipam-fragments :: discoveryHost})}"></section>
       <p id="ipam-scan-error" role="alert" hidden></p>
       <p id="ipam-scan-ipv6" role="status" hidden>A consulta IPv6 está indisponível. A prévia contém apenas endereços IPv4.</p>
@@ -426,8 +430,73 @@
         <div th:replace="~{design-system :: dataTable('Interfaces encontradas', ~{ipam-fragments :: scanRows})}"></div>
       </section>
     </div>
+    <div id="ipam-scan-config" class="form-dialog-content ipam-address-dialog-content app-surface-adaptive" role="tabpanel" aria-labelledby="ipam-scan-config-tab" hidden>
+      <section th:replace="~{design-system :: formSection('ipam-scan-rules-title', 'Regras de exclusão', 'settings', ~{ipam-fragments :: discoveryRules})}"></section>
+    </div>
     <footer th:replace="~{design-system :: modalFooter(~{ipam-fragments :: discoveryActions})}"></footer>
   </form>
+</th:block>
+<th:block th:fragment="discoveryRules">
+  <p>Defina regras para ignorar interfaces durante o escaneamento. As regras valem para todos os hosts e diferenciam maiúsculas de minúsculas.</p>
+  <div class="ipam-fields">
+    <fieldset class="ipam-rule-editor">
+      <legend id="ipam-rule-editor-title">Adicionar regra</legend>
+      <label for="ipam-scan-rule-operator">Operador
+        <select id="ipam-scan-rule-operator">
+          <option value="PATTERN">Padrão com *</option>
+          <option value="EQUALS">Igual a</option>
+          <option value="NOT_EQUALS">Diferente de</option>
+          <option value="CONTAINS">Contém</option>
+          <option value="NOT_CONTAINS">Não contém</option>
+          <option value="STARTS_WITH">Começa com</option>
+          <option value="ENDS_WITH">Termina com</option>
+        </select>
+      </label>
+      <label for="ipam-scan-rule-value">Valor
+        <input id="ipam-scan-rule-value" type="text" maxlength="255" placeholder="&lt;pppoe-*" aria-describedby="ipam-scan-rule-help">
+      </label>
+      <div class="ipam-actions">
+        <button id="ipam-scan-rule-edit-cancel" type="button" class="system-button system-button-icon-only" aria-label="Cancelar edição" title="Cancelar edição" hidden>
+          <svg th:replace="~{shell :: icon('close')}"></svg>
+        </button>
+        <button id="ipam-scan-rule-add" type="button" class="system-button system-button-primary" disabled>
+          <svg th:replace="~{shell :: icon('plus')}"></svg><span>Adicionar regra</span>
+        </button>
+      </div>
+    </fieldset>
+    <p id="ipam-scan-rule-help" role="status" hidden></p>
+  </div>
+  <p id="ipam-scan-rules-error" role="alert" hidden></p>
+  <section class="ipam-configured-rules" aria-labelledby="ipam-configured-rules-title">
+    <div th:replace="~{design-system :: tableHeading('ipam-configured-rules-title', 'Regras configuradas', 'settings', 'ipam-scan-rule-list')}"></div>
+    <div th:replace="~{design-system :: dataTableRegion('Regras configuradas', ~{ipam-fragments :: discoveryRuleTable}, 'ipam-rule-table', '', null, false)}"></div>
+    <div th:replace="~{design-system :: tablePagination('Paginação de regras', 'ipam-scan-rules-pagination', 'regras', 'ipam-scan-rule-list', 10)}"></div>
+  </section>
+  <template id="ipam-scan-rule-row">
+    <tr>
+      <td></td>
+      <td><span class="ipam-rule-text"></span></td>
+      <td><span class="ipam-rule-text"></span></td>
+      <td><div class="ipam-actions">
+        <button type="button" class="system-button system-button-icon-only" title="Editar regra">
+          <svg th:replace="~{shell :: icon('edit')}"></svg>
+        </button>
+        <button type="button" class="system-button system-button-icon-only system-button-danger" title="Excluir regra">
+          <svg th:replace="~{shell :: icon('trash')}"></svg>
+        </button>
+      </div></td>
+    </tr>
+  </template>
+</th:block>
+<th:block th:fragment="discoveryRuleTable">
+  <colgroup><col class="ipam-rule-number"><col class="ipam-rule-operator"><col><col class="ipam-rule-actions"></colgroup>
+  <thead><tr>
+    <th scope="col">#</th>
+    <th scope="col">Operador</th>
+    <th scope="col">Regra (valor)</th>
+    <th scope="col" data-sort-disabled>Ações</th>
+  </tr></thead>
+  <tbody id="ipam-scan-rule-list"></tbody>
 </th:block>
 <th:block th:fragment="discoveryHost">
   <div class="ipam-fields" th:if="${!scanHosts.isEmpty()}">
@@ -450,6 +519,9 @@
 </th:block>
 <div th:fragment="discoveryActions" class="ipam-actions">
   <button id="ipam-scan-cancel" type="button" class="system-button"><svg th:replace="~{shell :: icon('close')}"></svg>Cancelar</button>
+  <button id="ipam-scan-rules-save" type="button" class="system-button system-button-primary" hidden disabled>
+    <svg th:replace="~{shell :: icon('check')}"></svg><span>Salvar</span>
+  </button>
   <button id="ipam-scan-submit" type="submit" class="system-button" disabled>
     <svg th:replace="~{shell :: icon('search')}"></svg><span>Escanear</span>
   </button>
