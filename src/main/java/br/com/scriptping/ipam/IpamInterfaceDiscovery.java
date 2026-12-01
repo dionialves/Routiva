@@ -1,9 +1,20 @@
 package br.com.scriptping.ipam;
 
+import br.com.scriptping.cisco.CiscoCli;
+import br.com.scriptping.datacom.DatacomCli;
+import br.com.scriptping.digistar.DigistarCli;
 import br.com.scriptping.equipment.EquipmentProvider.Connection;
 import br.com.scriptping.hosts.HostConnections;
 import br.com.scriptping.hosts.HostRepository;
+import br.com.scriptping.mimosa.MimosaHttps;
 import br.com.scriptping.ubiquiti.UbiquitiSsh;
+import br.com.scriptping.zabbix.Host;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -15,85 +26,247 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
 class IpamInterfaceDiscovery {
+    private static final Set<String> SUPPORTED = Set.of("MikroTik", "Mimosa", "Digistar", "Datacom", "Ubiquiti", "Cisco");
     private static final IpPrefix IPV6_LINK_LOCAL = IpPrefix.parse("fe80::/10");
     private static final Logger LOG = LoggerFactory.getLogger(IpamInterfaceDiscovery.class);
 
     private final HostRepository hosts;
     private final HostConnections connections;
     private final UbiquitiSsh ssh;
+    private final MimosaHttps mimosa;
+    private final ObjectMapper json;
     private final IpamAddressRepository addresses;
     private final TransactionTemplate transactions;
     private final Set<String> scanning = ConcurrentHashMap.newKeySet();
 
     IpamInterfaceDiscovery(HostRepository hosts, HostConnections connections, UbiquitiSsh ssh,
-                           IpamAddressRepository addresses, TransactionTemplate transactions) {
+                           MimosaHttps mimosa, ObjectMapper json, IpamAddressRepository addresses,
+                           TransactionTemplate transactions) {
         this.hosts = hosts;
         this.connections = connections;
         this.ssh = ssh;
+        this.mimosa = mimosa;
+        this.json = json;
         this.addresses = addresses;
         this.transactions = transactions;
     }
 
-    record Result(List<IpamAddressRepository.Discovered> rows, boolean ipv6Read) {}
+    record Result(List<IpamAddressRepository.Discovered> rows, boolean ipv6Read, boolean zabbixFallback, boolean vlanRead) {
+        Result(List<IpamAddressRepository.Discovered> rows, boolean ipv6Read, boolean zabbixFallback) {
+            this(rows, ipv6Read, zabbixFallback, true);
+        }
+    }
+
+    static boolean supports(String manufacturer) {
+        return SUPPORTED.contains(manufacturer);
+    }
+
+    static boolean missingCredentials(HostRepository.Credentials saved) {
+        return saved == null || !StringUtils.hasText(saved.manufacturer())
+            || !StringUtils.hasText(saved.login()) || !StringUtils.hasText(saved.encryptedPassword());
+    }
 
     Result scan(String hostId) {
         LOG.info("Descoberta de interfaces solicitada para o host {}", hostId);
         var saved = hosts.credentials(hostId);
-        if (saved == null || !"MikroTik".equals(saved.manufacturer())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecione um host com autenticação MikroTik cadastrada.");
-        }
         if (!scanning.add(hostId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe uma descoberta em andamento para este host.");
         }
         try {
+            if (missingCredentials(saved)) {
+                return zabbixAddress(hostId);
+            }
+            String manufacturer = saved.manufacturer();
+            if (!supports(manufacturer)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Fabricante sem suporte ao escaneamento direto.");
+            }
             var target = hosts.target(hostId);
+            boolean routerOs = "MikroTik".equals(manufacturer);
             Connection credentials;
             try {
-                credentials = connections.requireSsh(target, saved);
+                credentials = routerOs ? connections.requireSsh(target, saved) : connections.require(target, saved);
             } catch (IllegalStateException ex) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Não foi possível ler a senha cadastrada. Confira a chave de proteção do app ou informe a senha novamente no host.", ex);
             }
-            int port = credentials.port();
-            var rows = new java.util.ArrayList<IpamAddressRepository.Discovered>();
-            boolean ipv6Read;
-            LOG.info("Descoberta IPAM do host {}: conectando via SSH na porta {}", hostId, port);
-            try (var link = ssh.connect(target.ip(), credentials)) {
-                LOG.info("Descoberta IPAM do host {}: SSH conectado, consultando endereços no RouterOS", hostId);
-                var vlans = parseVlans(link.routerOsVlans());
-                rows.addAll(parse(hostId, link.routerOsAddresses(false), vlans));
-                ipv6Read = appendIpv6(hostId, link, rows, vlans);
+            String protocol = "Mimosa".equals(manufacturer) ? "HTTPS" : "SSH";
+            LOG.info("Descoberta IPAM do host {} ({}): conectando via {} na porta {}", hostId, manufacturer, protocol, credentials.port());
+            Result result;
+            try {
+                result = "Mimosa".equals(manufacturer) ? readMimosa(target, credentials) : readSsh(target, manufacturer, credentials);
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Descoberta interrompida.", ex);
+            } catch (DigistarCli.InterfaceReadException ex) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, ex.getMessage(), ex);
+            } catch (ResponseStatusException ex) {
+                throw ex;
             } catch (Exception ex) {
+                if (routerOs) {
+                    throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                        "Falha ao ler os endereços ou VLANs via SSH na porta " + credentials.port()
+                            + ". Verifique o acesso e as permissões do RouterOS.", ex);
+                }
+                if (ex instanceof IllegalArgumentException) {
+                    throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                        "A resposta de " + manufacturer + " não pôde ser interpretada. Confira o modelo e a versão do firmware.");
+                }
+                if ("Digistar".equals(manufacturer) && ex instanceof com.jcraft.jsch.JSchException) {
+                    throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                        "Não foi possível estabelecer a sessão SSH com a Digistar na porta " + credentials.port()
+                            + ". Confira o acesso a partir do servidor TraceOne.", ex);
+                }
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
-                    "Falha ao ler os endereços ou VLANs via SSH na porta " + port + ". Verifique o acesso e as permissões do RouterOS.", ex);
+                    "Falha ao ler endereços ou VLANs de " + manufacturer + " via " + protocol + " na porta "
+                        + credentials.port() + ". Verifique a conexão, as credenciais e as permissões de consulta.");
             }
-            LOG.info("Descoberta IPAM do host {} concluída: {} endereços encontrados", hostId, rows.size());
-            return new Result(List.copyOf(rows), ipv6Read);
+            LOG.info("Descoberta IPAM do host {} concluída: {} endereços encontrados", hostId, result.rows().size());
+            return result;
         } finally {
             scanning.remove(hostId);
         }
     }
 
-    int include(String hostId, List<IpamAddressRepository.Discovered> rows) {
-        return transactions.execute(status -> addresses.includeDiscovered(hostId, rows));
+    private Result zabbixAddress(String hostId) {
+        String ip = hosts.require(hostId).ip();
+        IpPrefix address;
+        try {
+            address = IpPrefix.addressOf(ip == null ? "" : ip.strip());
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "O host não possui um endereço IP válido cadastrado no Zabbix.", ex);
+        }
+        var row = new IpamAddressRepository.Discovered(hostId, "Interface Zabbix",
+            address.addressText(address.network()), address.bits(), null, null, null);
+        return new Result(List.of(row), false, true);
     }
 
-    private static boolean appendIpv6(String hostId, UbiquitiSsh.Link link,
-                                      List<IpamAddressRepository.Discovered> rows, Map<String, Integer> vlans) throws InterruptedException {
+    int include(String hostId, List<IpamAddressRepository.Discovered> rows, boolean vlanRead) {
+        return transactions.execute(status -> addresses.includeDiscovered(hostId, rows, vlanRead));
+    }
+
+    private Result readSsh(Host host, String manufacturer, Connection credentials) throws Exception {
+        try (var link = "Cisco".equals(manufacturer) ? ssh.connectCisco(host.ip(), credentials) : ssh.connect(host.ip(), credentials)) {
+            return switch (manufacturer) {
+                case "Cisco" -> readCisco(host.id(), link);
+                case "Datacom" -> readDatacom(host.id(), link);
+                case "Digistar" -> {
+                    var rows = EquipmentAddressReaders.digistar(link.digistarAddresses());
+                    yield result(host.id(), rows, rows.stream().anyMatch(row -> row.cidr().contains(":")));
+                }
+                case "Ubiquiti" -> readAirOs(host.id(), link);
+                case "MikroTik" -> readRouterOs(host.id(), link);
+                default -> throw new IllegalArgumentException("Fabricante sem suporte.");
+            };
+        }
+    }
+
+    private Result readMimosa(Host host, Connection credentials) throws Exception {
+        JsonNode dashboard = null;
         try {
-            rows.addAll(parse(hostId, link.routerOsAddresses(true), vlans));
+            dashboard = json.readTree(mimosa.dashboard(host.ip(), credentials.port(), credentials.password(), false));
+        } catch (IllegalArgumentException | JsonProcessingException unavailable) {
+            LOG.debug("Formato do dashboard Mimosa não reconhecido no escaneamento do host {}", host.id());
+        }
+        String managementPage = null;
+        try {
+            managementPage = mimosa.managementPage(host.ip(), credentials.port(), credentials.password());
+        } catch (InterruptedException | MimosaHttps.AuthenticationRejected ex) {
+            throw ex;
+        } catch (IllegalArgumentException | IOException unavailable) {
+            LOG.debug("Página de gerência Mimosa indisponível no escaneamento do host {}", host.id());
+        }
+        var reading = MimosaManagement.read(dashboard, managementPage);
+        if (reading.address() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                "O TraceOne não conseguiu identificar o IP e a máscara de gerência nas respostas HTTPS da Mimosa. Confira Preferences → Management no equipamento.");
+        }
+        if (!reading.vlanRead()) {
+            try {
+                byte[] configuration = mimosa.backup(host.ip(), credentials.port(), credentials.password(), () -> {}, 10);
+                if (configuration != null) {
+                    reading = MimosaManagement.readConfigurationVlan(reading, new String(configuration, StandardCharsets.UTF_8));
+                }
+            } catch (InterruptedException ex) {
+                throw ex;
+            } catch (IllegalArgumentException | IOException unavailable) {
+                LOG.debug("Configuração Mimosa indisponível para identificar a VLAN de gerência do host {}", host.id());
+            }
+        }
+        var address = reading.address();
+        return new Result(normalize(host.id(), List.of(address)), address.cidr().contains(":"), false, reading.vlanRead());
+    }
+
+    private static Result readRouterOs(String hostId, UbiquitiSsh.Link link) throws Exception {
+        var vlans = parseVlans(link.routerOsVlans());
+        var rows = new ArrayList<>(parse(hostId, link.routerOsAddresses(false), vlans));
+        boolean ipv6 = appendIpv6(hostId, rows, () -> parse(hostId, link.routerOsAddresses(true), vlans));
+        return new Result(List.copyOf(rows), ipv6, false);
+    }
+
+    private static Result readCisco(String hostId, UbiquitiSsh.Link link) throws Exception {
+        try (var cli = link.ciscoCli()) {
+            var vlans = EquipmentAddressReaders.ciscoVlans(cli.command(CiscoCli.IPAM_VLANS));
+            var rows = new ArrayList<>(normalize(hostId, EquipmentAddressReaders.cisco(cli.command(CiscoCli.IPAM_IPV4), vlans, false)));
+            boolean ipv6 = appendIpv6(hostId, rows,
+                () -> normalize(hostId, EquipmentAddressReaders.cisco(cli.command(CiscoCli.IPAM_IPV6), vlans, true)));
+            return new Result(List.copyOf(rows), ipv6, false);
+        }
+    }
+
+    private static Result readDatacom(String hostId, UbiquitiSsh.Link link) throws Exception {
+        try (var cli = link.datacomCli()) {
+            String ipv4;
+            try {
+                ipv4 = cli.command("show ip interface vrf all brief");
+            } catch (DatacomCli.CommandRejectedException ex) {
+                ipv4 = cli.command("show ip interface brief");
+            }
+            var rows = new ArrayList<>(normalize(hostId, EquipmentAddressReaders.datacom(ipv4, false)));
+            boolean ipv6 = appendIpv6(hostId, rows, () -> normalize(hostId,
+                EquipmentAddressReaders.datacom(cli.command("show ipv6 interface brief"), true)));
+            return new Result(List.copyOf(rows), ipv6, false);
+        }
+    }
+
+    private static Result readAirOs(String hostId, UbiquitiSsh.Link link) throws Exception {
+        String vlanTable = link.airOsVlans();
+        String bridges = vlanTable.isBlank() ? "" : link.command("brctl show");
+        var vlans = EquipmentAddressReaders.airOsVlans(vlanTable, bridges);
+        String output;
+        boolean ifconfig = false;
+        try {
+            output = link.command("ip addr show");
+        } catch (IOException ex) {
+            output = link.command("ifconfig -a");
+            ifconfig = true;
+        }
+        return result(hostId, EquipmentAddressReaders.airOs(output, vlans, ifconfig), true);
+    }
+
+    private static Result result(String hostId, List<EquipmentAddressReaders.Address> addresses, boolean ipv6) {
+        return new Result(normalize(hostId, addresses), ipv6, false);
+    }
+
+    @FunctionalInterface
+    private interface AddressQuery {
+        List<IpamAddressRepository.Discovered> read() throws Exception;
+    }
+
+    private static boolean appendIpv6(String hostId, List<IpamAddressRepository.Discovered> rows,
+                                      AddressQuery query) throws InterruptedException {
+        try {
+            rows.addAll(query.read());
             return true;
         } catch (InterruptedException ex) {
             throw ex;
         } catch (Exception ex) {
-            LOG.warn("IPv6 indisponível na descoberta do host {}. A prévia contém apenas IPv4.", hostId, ex);
+            LOG.warn("IPv6 indisponível na descoberta do host {}. A prévia contém apenas IPv4.", hostId);
             return false;
         }
     }
@@ -122,23 +295,31 @@ class IpamInterfaceDiscovery {
     }
 
     static List<IpamAddressRepository.Discovered> parse(String hostId, String output, Map<String, Integer> vlans) {
-        var addresses = new LinkedHashSet<IpamAddressRepository.Discovered>();
+        var addresses = new ArrayList<EquipmentAddressReaders.Address>();
         for (String line : replyRows(output)) {
             String[] fields = line.split("\\t", -1);
-            if (fields.length != 2 || fields[1].isBlank() || fields[1].length() > 255
-                || fields[1].codePoints().anyMatch(Character::isISOControl)) {
-                throw new IllegalArgumentException("Interface inválida na resposta do RouterOS.");
+            if (fields.length != 2) throw new IllegalArgumentException("Resposta inválida do RouterOS.");
+            addresses.add(new EquipmentAddressReaders.Address(fields[1], fields[0], vlans.get(fields[1])));
+        }
+        return normalize(hostId, addresses);
+    }
+
+    private static List<IpamAddressRepository.Discovered> normalize(String hostId, List<EquipmentAddressReaders.Address> addresses) {
+        var rows = new LinkedHashSet<IpamAddressRepository.Discovered>();
+        for (var row : addresses) {
+            if (row.name().isBlank() || row.name().length() > 255 || row.name().codePoints().anyMatch(Character::isISOControl)) {
+                throw new IllegalArgumentException("Nome de interface inválido.");
             }
-            String[] cidr = fields[0].split("/", -1);
+            String[] cidr = row.cidr().split("/", -1);
             if (cidr.length != 2 || !cidr[1].matches("[0-9]{1,3}")) {
-                throw new IllegalArgumentException("Endereço sem prefixo válido na resposta do RouterOS.");
+                throw new IllegalArgumentException("Endereço sem prefixo válido.");
             }
             var address = IpPrefix.addressOf(cidr[0]);
             int length = Integer.parseInt(cidr[1]);
-            if (length > address.bits()) throw new IllegalArgumentException("Prefixo inválido na resposta do RouterOS.");
+            if (length > address.bits()) throw new IllegalArgumentException("Prefixo inválido.");
             if (IPV6_LINK_LOCAL.contains(address)) continue;
-            addresses.add(new IpamAddressRepository.Discovered(hostId, fields[1], address.addressText(address.network()), length, vlans.get(fields[1]), null, null));
+            rows.add(new IpamAddressRepository.Discovered(hostId, row.name(), address.addressText(address.network()), length, row.vid(), null, null));
         }
-        return List.copyOf(addresses);
+        return List.copyOf(rows);
     }
 }

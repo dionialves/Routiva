@@ -35,6 +35,12 @@ public class MimosaHttps {
             return dashboard(session, wirelessTraffic);
         }
     }
+    public String managementPage(String address, int port, String password) throws Exception {
+        try (var session = open(address, port, password)) {
+            return new String(request(session.origin.resolve("/?q=preferences.management"), session, null, address,
+                10000, "text/html, application/xhtml+xml"), StandardCharsets.UTF_8);
+        }
+    }
     public byte[] backup(String address, int port, String password, Runnable connected, int timeoutSeconds) throws Exception {
         try (var session = open(address, port, password)) {
             connected.run();
@@ -117,6 +123,10 @@ public class MimosaHttps {
     }
 
     private byte[] request(URI uri, Session session, byte[] form, String address, int readTimeoutMs) throws Exception {
+        return request(uri, session, form, address, readTimeoutMs, "application/json");
+    }
+
+    private byte[] request(URI uri, Session session, byte[] form, String address, int readTimeoutMs, String accept) throws Exception {
         var connection = (HttpsURLConnection) uri.toURL().openConnection();
         session.lastRequest = connection;
         var cookies = session.cookies;
@@ -130,7 +140,7 @@ public class MimosaHttps {
         });
         connection.setConnectTimeout(5000); connection.setReadTimeout(readTimeoutMs);
         connection.setInstanceFollowRedirects(false);
-        connection.setRequestProperty("Accept", "application/json");
+        connection.setRequestProperty("Accept", accept);
         cookies.get(uri, Map.of()).forEach((key, values) -> connection.setRequestProperty(key, String.join("; ", values)));
         try {
             if (form != null) {

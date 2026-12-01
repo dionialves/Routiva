@@ -5,7 +5,8 @@
   <dialog th:replace="~{design-system :: modalDialog('ipam-manual-dialog', 'ipam-manual-title', null, ~{ipam-address-dialog :: manualAddressForm}, 'app-modal-adaptive')}"></dialog>
 </th:block>
 <th:block th:fragment="manualAddressForm">
-  <form id="ipam-manual-form" class="form-dialog-frame" method="post" th:action="@{/api/ipam/manual-interface-addresses}">
+  <form id="ipam-manual-form" class="form-dialog-frame" method="post" th:action="@{/api/ipam/manual-interface-addresses}"
+        th:attr="data-delete-discovered-url=@{/api/ipam/interface-discovery/addresses}">
     <header th:replace="~{design-system :: modalHeader('ipam-manual-title', 'Add IP Address', null, null, 'network', 'ipam-manual-close', 'Fechar')}"></header>
     <input type="hidden" name="id">
     <input type="hidden" name="prefixId" th:if="${dialogPrefixId != null}" th:value="${dialogPrefixId}">

@@ -1,23 +1,54 @@
 package br.com.scriptping.digistar;
 
 import com.jcraft.jsch.ChannelShell;
+import com.jcraft.jsch.JSchException;
 import com.jcraft.jsch.Session;
 import java.io.EOFException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 
-/** The Digistar dump requires the privileged operational prompt and a TFTP destination. */
+/** Interactive Digistar CLI for interface discovery and configuration backup. */
 public final class DigistarCli {
     private static final Pattern USER = Pattern.compile("(?s).*[^\\s]>\\s*$");
     private static final Pattern PRIVILEGED = Pattern.compile("(?s).*[^\\s]#\\s*$");
     private static final Pattern PASSWORD = Pattern.compile("(?s).*Enter the programming password:?\\s*$");
+    private static final Pattern OPERATIONAL = Pattern.compile("(?s)(?:.*\\n)?\\h*[\\p{L}\\p{N}_.:@/-]+[>#]\\s*$");
+    private static final Pattern ANSI = Pattern.compile("\\x1B\\[[0-?]*[ -/]*[@-~]|\\x1B\\][^\\x07\\x1B]*(?:\\x07|\\x1B\\\\)");
+
+    public static final class InterfaceReadException extends IOException {
+        private InterfaceReadException(String message, Exception cause) { super(message, cause); }
+    }
 
     public static final class AuthenticationRejected extends IOException {
         AuthenticationRejected() { super("Senha de programação rejeitada pela Digistar."); }
     }
 
     private DigistarCli() {}
+
+    public static String interfaces(Session session) throws Exception {
+        ChannelShell channel = null;
+        String step = "abrir o terminal SSH";
+        try {
+            channel = (ChannelShell) session.openChannel("shell");
+            channel.setPtyType("vt100", 160, 48, 0, 0);
+            var input = channel.getInputStream();
+            var output = channel.getOutputStream();
+            channel.connect(5000);
+            step = "identificar o prompt inicial";
+            String greeting = receive(channel, input, OPERATIONAL, 5).stripTrailing();
+            String prompt = greeting.substring(greeting.lastIndexOf('\n') + 1).strip();
+            var expected = Pattern.compile("(?s)(?:.*\\n)?\\h*" + Pattern.quote(prompt) + "\\s*$");
+            step = "ler a resposta completa de interface show";
+            output.write("interface show\r".getBytes(StandardCharsets.UTF_8));
+            output.flush();
+            return receive(channel, input, expected, 10);
+        } catch (IOException | JSchException ex) {
+            throw new InterfaceReadException("SSH autenticado na Digistar, mas não foi possível " + step + ".", ex);
+        } finally {
+            if (channel != null) channel.disconnect();
+        }
+    }
 
     public static void dump(Session session, String password, String destination, String filename, int timeoutSeconds) throws Exception {
         if (!destination.matches("[a-zA-Z0-9][a-zA-Z0-9.-]{0,252}") ||
@@ -48,7 +79,7 @@ public final class DigistarCli {
         output.flush();
     }
 
-    private static void receive(ChannelShell channel, java.io.InputStream input, Pattern prompt, int seconds) throws Exception {
+    private static String receive(ChannelShell channel, java.io.InputStream input, Pattern prompt, int seconds) throws Exception {
         var result = new java.io.ByteArrayOutputStream();
         byte[] buffer = new byte[1024];
         long deadline = System.nanoTime() + seconds * 1_000_000_000L;
@@ -59,8 +90,9 @@ public final class DigistarCli {
                 if (result.size() + count > 64 * 1024) throw new IOException("Resposta Digistar excedeu o limite.");
                 result.write(buffer, 0, count);
             }
-            String response = result.toString(StandardCharsets.UTF_8);
-            if (prompt.matcher(response).matches()) return;
+            String response = ANSI.matcher(result.toString(StandardCharsets.UTF_8)).replaceAll("")
+                .replace("\r\n", "\n").replace('\r', '\n');
+            if (prompt.matcher(response).matches()) return response;
             if (prompt == PRIVILEGED && PASSWORD.matcher(response).matches()) throw new AuthenticationRejected();
             if (channel.isClosed()) throw new EOFException("Sessão Digistar encerrada.");
             Thread.sleep(25);

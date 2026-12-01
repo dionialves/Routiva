@@ -192,6 +192,10 @@ button.ipam-free-range:focus-visible { outline: 2px solid var(--focus); outline-
 
 .ipam-prefix-list { --data-table-min-width: 940px; }
 .ipam-prefix-list .system-data-table { table-layout: fixed; }
+.ipam-prefix-list .ipam-discovery-select {
+  width: 36px;
+  text-align: center;
+}
 .ipam-prefix-list .ipam-tree-entry {
   position: relative;
   gap: var(--ipam-entry-gap);
@@ -392,8 +396,18 @@ tr[data-purpose="MANAGEMENT"] .ipam-prefix-purpose { color: #c4a5f4; }
   --data-table-min-width: 850px;
 }
 .ipam-discovery-results .system-table-heading > svg { display: none; }
-.ipam-discovery-results thead :is(th:nth-child(4), .ipam-discovery-flag) { width: 8%; }
-#ipam-discovered-rows :is(td:nth-child(2), td:nth-child(3)) {
+.ipam-discovery-results thead :is(th:nth-child(5), .ipam-discovery-flag) { width: 8%; }
+.ipam-discovery-select { width: 1%; }
+.ipam-discovery-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ipam-discovery-footer .system-pagination:not([hidden]) { margin: 0 0 0 auto; }
+#ipam-discovered-rows :is(td:nth-child(3), td:nth-child(4)) {
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -423,7 +437,8 @@ tr[data-purpose="MANAGEMENT"] .ipam-prefix-purpose { color: #c4a5f4; }
   border-block-start: 1px solid var(--border);
 }
 .ipam-scan-results .system-data-table :is(th, td):first-child { width: 1%; }
-.ipam-scan-results input[type=checkbox] {
+.ipam-scan-results input[type=checkbox],
+.ipam-discovery-select input[type=checkbox] {
   width: 16px;
   height: 16px;
   margin: 0;

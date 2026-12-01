@@ -75,8 +75,14 @@ public class UbiquitiSsh {
         public void digistarDump(String password, String destination, String filename, int timeoutSeconds) throws Exception {
             br.com.scriptping.digistar.DigistarCli.dump(session, password, destination, filename, timeoutSeconds);
         }
+        public String digistarAddresses() throws Exception {
+            return br.com.scriptping.digistar.DigistarCli.interfaces(session);
+        }
+        public String airOsVlans() throws Exception {
+            return readCommand("if [ -e /proc/net/vlan/config ]; then cat /proc/net/vlan/config; fi", 10);
+        }
         public String command(String command) throws Exception {
-            if (!java.util.Set.of("mca-status", "wstalist", "cat /proc/net/dev", "ifconfig -a").contains(command))
+            if (!java.util.Set.of("mca-status", "wstalist", "cat /proc/net/dev", "ifconfig -a", "ip addr show", "brctl show").contains(command))
                 throw new IllegalArgumentException("Unsupported SSH command");
             return readCommand(command, 10);
         }

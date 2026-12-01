@@ -11,7 +11,8 @@ import java.util.regex.Pattern;
 public class DatacomCli implements AutoCloseable {
     private static final int COMMAND_TIMEOUT_SECONDS = 10;
     private static final Set<String> COMMANDS = Set.of("show platform", "show firmware", "show system cpu",
-        "show system memory", "show system uptime", "show interface link");
+        "show system memory", "show system uptime", "show interface link",
+        "show ip interface vrf all brief", "show ip interface brief", "show ipv6 interface brief");
     static final String PORT = "(?:gigabit-ethernet|ten-gigabit-ethernet|twenty-five-gigabit-ethernet|twenty-five-g-ethernet|forty-gigabit-ethernet|fifty-gigabit-ethernet|hundred-gigabit-ethernet|two-hundred-gigabit-ethernet|four-hundred-gigabit-ethernet|gpon|xgs-pon) [0-9]{1,3}/[0-9]{1,3}/[0-9]{1,3}";
     private static final Pattern PORT_COMMAND = Pattern.compile("show interface " + PORT + "(?: statistics)?");
     private final ChannelShell channel;
@@ -50,7 +51,7 @@ public class DatacomCli implements AutoCloseable {
             throw new CommandRejectedException();
         return body;
     }
-    static class CommandRejectedException extends IOException {
+    public static class CommandRejectedException extends IOException {
         CommandRejectedException() { super("DmOS rejected read-only command"); }
     }
     private String receive(String expected, int timeoutSeconds) throws Exception {

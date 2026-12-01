@@ -35,7 +35,104 @@ class IpamTests {
     @Autowired HostRepository hosts;
     @MockitoBean MapZabbixReadings interfaces;
     @MockitoBean br.com.scriptping.ubiquiti.UbiquitiSsh ssh;
+    @MockitoBean br.com.scriptping.mimosa.MimosaHttps mimosa;
     @Autowired br.com.scriptping.hosts.HostSecrets secrets;
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void mimosaUsesManagementPageAndPreservesVidWhenVlanCouldNotBeRead() throws Exception {
+        hosts.put(new ManagedHost("321", "radio", "Mimosa", List.of(), List.of(), null,
+            "192.0.2.3", "", true, "161", 2, "", true, null, true, 0, 0, "", ""));
+        jdbc.update("""
+            INSERT INTO host_authentication (host_id, manufacturer, api_login, api_password, api_port,
+                enabled, connection_status, verified_ip)
+            VALUES ('321', 'Mimosa', 'configure', ?, 443, TRUE, 'ACTIVE', '192.0.2.3')
+            """, secrets.encrypt("senha"));
+        when(mimosa.dashboard("192.0.2.3", 443, "senha", false)).thenThrow(new IllegalArgumentException("Invalid dashboard"));
+        String page = """
+            <div>IP Address <span>Current: 192.0.2.3</span></div>
+            <div>Netmask <span>Current: 255.255.255.128</span></div>
+            """;
+        when(mimosa.managementPage("192.0.2.3", 443, "senha")).thenReturn(page);
+        when(mimosa.backup(org.mockito.ArgumentMatchers.eq("192.0.2.3"), org.mockito.ArgumentMatchers.eq(443),
+            org.mockito.ArgumentMatchers.eq("senha"), org.mockito.ArgumentMatchers.any(Runnable.class),
+            org.mockito.ArgumentMatchers.eq(10))).thenReturn("""
+                <ManagementVLAN>
+                  EnableVLAN=1
+                  VLANId=633
+                  RemoteEnableVLAN=1
+                  RemoteVLANId=604
+                  LLAMgmt=1
+                """.getBytes(StandardCharsets.UTF_8)).thenThrow(new java.io.IOException("Download indisponível"));
+        var session = new MockHttpSession();
+        include(session, preview(session, 1, false), "0", 1);
+        String incomplete = mvc.perform(post("/api/ipam/interface-discovery").session(session).with(csrf()).param("hostId", "321"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.vlanRead").value(false))
+            .andExpect(jsonPath("$.rows[0].cidr").value("192.0.2.3/25"))
+            .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        include(session, com.jayway.jsonpath.JsonPath.read(incomplete, "$.token"), "0", 0);
+        assertThat(jdbc.queryForObject("SELECT vlan_vid FROM ipam_discovered_address WHERE host_id='321'", Integer.class))
+            .isEqualTo(633);
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void offersAuthenticatedManufacturersAndImportsDigistarVlanFromThePreview() throws Exception {
+        var manufacturers = List.of("Mimosa", "Digistar", "Datacom", "Ubiquiti", "Cisco");
+        for (int index = 0; index < manufacturers.size(); index++) {
+            String manufacturer = manufacturers.get(index);
+            String id = Integer.toString(401 + index);
+            hosts.put(new ManagedHost(id, manufacturer, manufacturer, List.of(), List.of(), null,
+                "192.0.2.3", "", true, "161", 2, "", true, null, true, 0, 0, "", ""));
+            jdbc.update("""
+                INSERT INTO host_authentication (host_id, manufacturer, api_login, api_password, api_port,
+                    enabled, connection_status, verified_ip)
+                VALUES (?, ?, 'teste', ?, 443, TRUE, 'ACTIVE', '192.0.2.3')
+                """, id, manufacturer, secrets.encrypt("senha"));
+        }
+        assertThat(page("/ipam/ipaddresses").split("id=\"ipam-scan-dialog\"", 2)[1])
+            .contains(">Mimosa</option>", ">Digistar</option>", ">Datacom</option>", ">Ubiquiti</option>", ">Cisco</option>");
+
+        var link = org.mockito.Mockito.mock(br.com.scriptping.ubiquiti.UbiquitiSsh.Link.class);
+        when(ssh.connect("192.0.2.3", new br.com.scriptping.equipment.EquipmentProvider.Connection("teste", "senha", 22)))
+            .thenReturn(link);
+        when(link.digistarAddresses()).thenReturn("""
+            Address           VLAN   MAC                Type
+            198.51.100.3/24   632    40:bf:17:19:09:33  in-band
+            """);
+        var session = new MockHttpSession();
+        String body = mvc.perform(post("/api/ipam/interface-discovery").session(session).with(csrf()).param("hostId", "402"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.zabbixFallback").value(false))
+            .andExpect(jsonPath("$.rows[0].cidr").value("198.51.100.3/24"))
+            .andExpect(jsonPath("$.rows[0].interfaceName").value("in-band VLAN 632"))
+            .andExpect(jsonPath("$.rows[0].vid").value(632))
+            .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        include(session, com.jayway.jsonpath.JsonPath.read(body, "$.token"), "0", 1);
+        assertThat(page("/ipam/ipaddresses/rows")).contains("198.51.100.3/24", "in-band VLAN 632");
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void previewsAndImportsTheZabbixIpWhenCredentialsAreMissing() throws Exception {
+        hosts.put(new ManagedHost("321", "router", "Roteador sem credenciais", List.of(), List.of(), "10",
+            "2001:db8::3", "router.example", false, "161", 2, "", true, null, true, 0, 0, "", ""));
+        assertThat(page("/ipam/ipaddresses")).contains("value=\"321\">Roteador sem credenciais</option>");
+        var session = new MockHttpSession();
+        String body = mvc.perform(post("/api/ipam/interface-discovery").session(session).with(csrf()).param("hostId", "321"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.zabbixFallback").value(true))
+            .andExpect(jsonPath("$.rows.length()").value(1))
+            .andExpect(jsonPath("$.rows[0].cidr").value("2001:db8::3/128"))
+            .andExpect(jsonPath("$.rows[0].interfaceName").value("Interface Zabbix"))
+            .andExpect(jsonPath("$.rows[0].vid").value(org.hamcrest.Matchers.nullValue()))
+            .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        org.mockito.Mockito.verifyNoInteractions(ssh);
+        String token = com.jayway.jsonpath.JsonPath.read(body, "$.token");
+        include(session, token, "0", 1);
+        include(session, token, "0", 0);
+        assertThat(page("/ipam/ipaddresses/rows")).contains("2001:db8::3/128", "Interface Zabbix");
+    }
 
     @Test
     @WithMockUser(roles = "ADMIN")
@@ -68,6 +165,8 @@ class IpamTests {
         jdbc.update("UPDATE app_host SET ssh_port=2300 WHERE host_id='321'");
         var link = org.mockito.Mockito.mock(br.com.scriptping.ubiquiti.UbiquitiSsh.Link.class);
         when(ssh.connect("192.0.2.3", new br.com.scriptping.equipment.EquipmentProvider.Connection("teste", "teste", 2300)))
+            .thenThrow(new com.jcraft.jsch.JSchException("Connection refused"))
+            .thenThrow(new com.jcraft.jsch.JSchException("Auth fail"))
             .thenReturn(link);
         when(link.routerOsVlans()).thenReturn("IPAM-BEGIN\nGerência POP\t238\nSem endereço\t932\nIPAM-END\n");
         when(link.routerOsAddresses(false)).thenReturn(
@@ -76,6 +175,12 @@ class IpamTests {
             "IPAM-BEGIN\n2001:db8::1/64\tbridge\nfe80::a55:31ff:fe92:8b5d/64\tbridge\nfebf::1/64\tbridge\nIPAM-END\n");
         mvc.perform(get("/ipam/interfaces")).andExpect(redirectedUrl("/ipam/ipaddresses"));
         var session = new MockHttpSession();
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(post("/api/ipam/interface-discovery").session(session).with(csrf()).param("hostId", "321"))
+                .andExpect(status().isBadGateway())
+                .andExpect(content().string(
+                    "Falha ao ler os endereços ou VLANs via SSH na porta 2300. Verifique o acesso e as permissões do RouterOS."));
+        }
         String token = preview(session, 4, true);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ipam_discovered_address", Integer.class)).isZero();
         include(session, token, "0,1,3", 3);
@@ -133,7 +238,15 @@ class IpamTests {
             "aria-label=\"Manual\"", "aria-label=\"Leitura automática\"", "id=\"ipam-manual-dialog\"");
         when(link.routerOsAddresses(false)).thenReturn("IPAM-BEGIN\n10.20.8.11/24\tGerência POP\nIPAM-END\n");
         when(link.routerOsAddresses(true)).thenThrow(new java.io.IOException("bad command name address"));
+        when(link.routerOsVlans()).thenReturn("IPAM-BEGIN\nGerência POP\t632\nIPAM-END\n");
+        jdbc.update("UPDATE ipam_discovered_address SET last_read_at=1 WHERE address='10.20.8.11'");
         include(session, preview(session, 1, false), "0", 0);
+        assertThat(jdbc.queryForObject("""
+            SELECT last_read_at FROM ipam_discovered_address WHERE address='10.20.8.11'
+            """, Long.class)).isGreaterThan(1L);
+        assertThat(jdbc.queryForObject("""
+            SELECT vlan_vid FROM ipam_discovered_address WHERE address='10.20.8.11'
+            """, Integer.class)).isEqualTo(632);
         assertThat(page("/ipam/ipaddresses")).contains("2001:db8::1/64");
         assertThat(jdbc.queryForObject("""
             SELECT last_read_at FROM ipam_discovered_address WHERE address='2001:db8::1'
@@ -145,6 +258,25 @@ class IpamTests {
         mvc.perform(delete(manualPath + "/" + manualId).with(csrf())).andExpect(status().isNoContent());
         mvc.perform(delete(manualPath + "/" + manualId).with(csrf())).andExpect(status().isNotFound());
         assertThat(page("/ipam/ipaddresses")).contains("10.20.8.11/24").doesNotContain("10.20.8.12/25");
+        var deleteScanned = delete("/api/ipam/interface-discovery/addresses").with(csrf())
+            .param("hostId", "321").param("interfaceName", "Gerência POP")
+            .param("address", "10.20.8.10").param("prefixLength", "24");
+        mvc.perform(deleteScanned).andExpect(status().isNoContent());
+        mvc.perform(deleteScanned).andExpect(status().isNotFound());
+        assertThat(jdbc.queryForList("""
+            SELECT interface_name FROM ipam_discovered_address WHERE address='10.20.8.10'
+            """, String.class)).containsExactly("outra interface");
+        mvc.perform(manualForm).andExpect(status().isNoContent());
+        long bulkManualId = jdbc.queryForObject(
+            "SELECT id FROM ipam_manual_interface_address WHERE address='10.20.8.12'", Long.class);
+        mvc.perform(post("/api/ipam/interface-addresses/bulk-delete").with(csrf())
+                .contentType("application/json").content("""
+                    [{"manualId":"%d"},{"hostId":"321","interfaceName":"Gerência POP",
+                      "address":"10.20.8.11","prefixLength":24}]
+                    """.formatted(bulkManualId)))
+            .andExpect(status().isNoContent());
+        assertThat(page("/ipam/ipaddresses/rows"))
+            .contains("10.20.8.10/24").doesNotContain("10.20.8.11/24", "10.20.8.12/24");
         org.assertj.core.api.Assertions.assertThatIllegalArgumentException().isThrownBy(() ->
             IpamInterfaceDiscovery.parse("321", "IPAM-BEGIN\n10.20.8.10/24\tGerência POP", Map.of()));
     }
@@ -204,6 +336,9 @@ class IpamTests {
 
         assertThat(page("/ipam/redes")).contains("10.20.8.0/24", "2001:db8::/48", "id=\"ipam-dialog\"");
         assertThat(page("/ipam/vlans")).contains("PPPoE Norte", "backbone", "rede isolada");
+        long isolatedId = jdbc.queryForObject("SELECT id FROM ipam_vlan WHERE domain='rede isolada'", Long.class);
+        write("/api/ipam/vlans/bulk-delete", "[\"" + isolatedId + "\"]", 204);
+        assertThat(page("/ipam/vlans")).contains("data-ipam-bulk-all", "backbone").doesNotContain("rede isolada");
         assertThat(page("/ipam/vlans/" + id)).contains("Switch Norte", "Tagged", "2001:db8::/48",
             "href=\"/ipam/vlans\">VLANs</a>", "<span aria-current=\"page\">VLAN 238</span>",
             "id=\"ipam-linked-rows\"", "id=\"ipam-host\"");
@@ -328,6 +463,12 @@ class IpamTests {
         createPrefix("192.0.2.0/24");
         String empty = "/api/ipam/prefixes/" + prefixId("192.0.2.0/24");
         mvc.perform(delete(empty).with(csrf())).andExpect(status().isNoContent());
+        createPrefix("198.51.0.0/16");
+        createPrefix("198.51.100.0/24");
+        write("/api/ipam/prefixes/bulk-delete",
+            "[%d,%d]".formatted(prefixId("198.51.0.0/16"), prefixId("198.51.100.0/24")), 204);
+        assertThat(page("/ipam/redes")).contains("data-ipam-bulk-all", "10.20.0.0/16")
+            .doesNotContain("198.51.0.0/16", "198.51.100.0/24");
     }
 
     @Test

@@ -3,6 +3,65 @@
 
   const search = document.getElementById('ipam-search');
   const normalize = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const bulkDelete = document.querySelector('[data-ipam-bulk-delete]');
+  if (bulkDelete) {
+    const all = document.querySelector('[data-ipam-bulk-all]');
+    const body = all.closest('table').tBodies[0];
+    const items = [...body.querySelectorAll('[data-ipam-bulk-item]')];
+    const pageItems = () => [...body.querySelectorAll(
+      'tr:not([hidden]):not([data-pagination-off-page]) [data-ipam-bulk-item]'
+    )];
+    let deleting = false;
+
+    function syncSelection() {
+      const visible = new Set(pageItems());
+      let count = 0;
+      for (const item of items) {
+        if (!visible.has(item)) item.checked = false;
+        if (item.checked) count++;
+      }
+      all.checked = count > 0 && count === visible.size;
+      all.indeterminate = count > 0 && count < visible.size;
+      all.disabled = deleting || !visible.size;
+      bulkDelete.disabled = deleting || !count;
+    }
+
+    all.addEventListener('change', () => {
+      for (const item of pageItems()) item.checked = all.checked;
+      syncSelection();
+    });
+    body.addEventListener('change', syncSelection);
+    new MutationObserver(syncSelection).observe(body, {
+      childList: true, subtree: true, attributeFilter: ['hidden', 'data-pagination-off-page'],
+    });
+    syncSelection();
+
+    bulkDelete.addEventListener('click', async () => {
+      const ids = pageItems().filter(item => item.checked).map(item => item.value);
+      if (deleting || !ids.length) return;
+      const label = ids.length === 1 ? '1 registro' : `${ids.length} registros`;
+      if (!window.confirm(`Confirma a exclusão de ${label}?`)) return;
+      deleting = true;
+      syncSelection();
+      try {
+        const response = await fetch(bulkDelete.dataset.ipamBulkDelete, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(ids),
+        });
+        if (!response.ok) {
+          const details = await response.json().catch(() => ({}));
+          throw new Error(details.message || 'Não foi possível excluir os registros selecionados.');
+        }
+        sessionStorage.setItem('ipam-notice', ids.length === 1 ? '1 registro excluído.' : `${ids.length} registros excluídos.`);
+        window.location.reload();
+      } catch (error) {
+        window.notify(error.message, 'error');
+        deleting = false;
+        syncSelection();
+      }
+    });
+  }
 
   for (const body of document.querySelectorAll('#ipam-rows, #ipam-linked-rows')) {
     const rows = Array.from(body.rows);

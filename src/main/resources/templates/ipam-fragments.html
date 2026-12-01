@@ -25,12 +25,14 @@
 
 <th:block th:fragment="prefixListRows" th:with="subprefixes=${prefixDetailTab == true}">
   <colgroup>
+    <col class="ipam-discovery-select">
     <col class="ipam-prefix-cidr-col"><col class="ipam-prefix-purpose-col"><col class="ipam-prefix-status-col">
     <col class="ipam-prefix-count-col"><col class="ipam-prefix-usable-col">
     <col class="ipam-prefix-meter-col"><col class="ipam-prefix-vlan-col"><col>
   </colgroup>
   <thead>
     <tr>
+      <th th:replace="~{ipam-fragments :: bulkSelectHeading}"></th>
       <th scope="col" aria-sort="ascending">Prefixo</th>
       <th scope="col">Finalidade</th><th scope="col">Status</th>
       <th scope="col" class="ipam-prefix-number">Subprefixos</th><th scope="col" class="ipam-prefix-number">IPs utilizáveis</th><th scope="col">Utilização</th>
@@ -41,6 +43,7 @@
     <tr th:each="node, position : ${tree}" th:with="row=${node.prefix},usage=${prefixUsage[row.id]},status=${node.status()},linked=${row.vlanId == null ? null : vlansById[row.vlanId]},meter=${subprefixes and (node.branch or row.fullyUtilized) ? node.allocation : usage.utilization()}"
         th:hidden="${!subprefixes and node.parent != null}"
         th:attr="data-id=${row.id},data-parent=${subprefixes and node.depth == treeBaseDepth ? null : node.parent},data-cidr=${row.cidr},data-description=${row.description},data-status=${status},data-purpose=${row.purpose}">
+      <td th:replace="~{ipam-fragments :: bulkSelectCell(${row.id}, ${row.cidr})}"></td>
       <td class="ipam-tree-cell" th:attr="data-sort-value=${position.index}">
         <span class="ipam-tree-guides" aria-hidden="true"></span>
         <div class="ipam-tree-entry" th:style="|--ipam-depth: ${node.depth - (treeBaseDepth ?: 0)}|">
@@ -171,9 +174,10 @@
 </th:block>
 
 <th:block th:fragment="vlanRows">
-  <thead><tr><th scope="col">VLAN ID</th><th scope="col">Nome</th><th scope="col">Domínio L2</th><th scope="col">Finalidade</th><th scope="col">Status</th></tr></thead>
+  <thead><tr><th th:replace="~{ipam-fragments :: bulkSelectHeading}"></th><th scope="col">VLAN ID</th><th scope="col">Nome</th><th scope="col">Domínio L2</th><th scope="col">Finalidade</th><th scope="col">Status</th></tr></thead>
   <tbody id="ipam-rows">
     <tr th:each="row : ${vlans}" th:attr="data-purpose=${row.purpose}">
+      <td th:replace="~{ipam-fragments :: bulkSelectCell(${row.id}, ${row.name})}"></td>
       <td><a class="system-table-link" th:href="@{/ipam/vlans/{id}(id=${row.id})}" th:text="${row.vid}"></a></td>
       <td th:text="${row.name}" th:title="${row.description}"></td><td th:text="${row.domain}"></td>
       <td><span class="ipam-prefix-badge ipam-prefix-purpose" th:text="${purposeLabels[row.purpose]}"></span></td>
@@ -181,6 +185,19 @@
     </tr>
   </tbody>
 </th:block>
+
+<th th:fragment="bulkSelectHeading" scope="col" class="ipam-discovery-select" data-sort-disabled>
+  <input type="checkbox" data-ipam-bulk-all aria-label="Selecionar todos os registros da página" disabled>
+</th>
+<td th:fragment="bulkSelectCell(id, label)" class="ipam-discovery-select">
+  <input type="checkbox" data-ipam-bulk-item th:value="${id}" th:attr="aria-label=|Selecionar ${label}|">
+</td>
+<div th:fragment="bulkFooter(url, pager)" class="ipam-discovery-footer">
+  <button type="button" class="system-button system-button-danger" th:attr="data-ipam-bulk-delete=${url}" disabled>
+    <svg th:replace="~{shell :: icon('trash-2')}"></svg>Excluir
+  </button>
+  <th:block th:replace="${pager}"></th:block>
+</div>
 
 <th:block th:fragment="membershipRows">
   <thead><tr><th scope="col">Equipamento</th><th scope="col">Interface</th><th scope="col">Modo</th><th scope="col">Observação</th></tr></thead>
@@ -328,13 +345,17 @@
   </div>
 </div>
 <th:block th:fragment="discoveryRows">
-  <thead><tr><th scope="col">IP Address</th><th scope="col">Host</th><th scope="col">Interface</th><th scope="col">VID</th>
+  <thead><tr><th scope="col" class="ipam-discovery-select" data-sort-disabled>
+      <input id="ipam-discovered-all" type="checkbox" aria-label="Selecionar todos os endereços da página" disabled>
+    </th><th scope="col">IP Address</th><th scope="col">Host</th><th scope="col">Interface</th><th scope="col">VID</th>
     <th scope="col">Prefixo</th><th scope="col" class="ipam-discovery-flag">VLAN</th>
     <th scope="col" class="ipam-discovery-flag">Conflito</th><th scope="col" class="ipam-discovery-flag">Origem</th><th scope="col">Última atualização</th></tr></thead>
   <tbody id="ipam-discovered-rows" th:fragment="discoveryBody">
     <tr th:each="row : ${rows}" th:with="address=${row.address}"
         th:attr="data-cidr=${address.cidr()},data-host-id=${address.hostId},
                  data-prefix-linked=${row.prefix != null},data-vlan-linked=${row.vlanLinked()}">
+      <td class="ipam-discovery-select"><input type="checkbox" data-ipam-discovered-select
+          th:attr="aria-label=|${'Selecionar ' + address.cidr() + ' em ' + address.interfaceName}|"></td>
       <td><button type="button" class="system-table-link" data-ipam-address-record
           th:attr="data-id=${address.manualId},data-cidr=${address.cidr()},data-host-id=${address.hostId},
                    data-interface-name=${address.interfaceName},data-vid=${address.vlanVid}"
@@ -385,6 +406,8 @@
       <section th:replace="~{design-system :: formSection('ipam-scan-equipment-title', 'Equipamento', 'server', ~{ipam-fragments :: discoveryHost})}"></section>
       <p id="ipam-scan-error" role="alert" hidden></p>
       <p id="ipam-scan-ipv6" role="status" hidden>A consulta IPv6 está indisponível. A prévia contém apenas endereços IPv4.</p>
+      <p id="ipam-scan-vlan" role="status" hidden>O IP de gerência foi encontrado. O estado da VLAN de gerência está indisponível nesta leitura.</p>
+      <p id="ipam-scan-zabbix" role="status" hidden>Host sem credenciais de acesso. A prévia contém o IP cadastrado no Zabbix.</p>
       <section id="ipam-scan-results" class="ipam-scan-results" aria-labelledby="ipam-scan-results-title" hidden>
         <div th:replace="~{design-system :: tableHeading('ipam-scan-results-title', 'Interfaces encontradas', 'network', 'ipam-scan-rows')}"></div>
         <div th:replace="~{design-system :: dataTable('Interfaces encontradas', ~{ipam-fragments :: scanRows})}"></div>
@@ -395,13 +418,13 @@
 </th:block>
 <th:block th:fragment="discoveryHost">
   <div class="ipam-fields" th:if="${!scanHosts.isEmpty()}">
-    <label id="ipam-scan-host-label" for="ipam-scan-host">Host MikroTik</label>
+    <label id="ipam-scan-host-label" for="ipam-scan-host">Host</label>
     <div><select id="ipam-scan-host" name="hostId">
       <option value="">Selecione um equipamento</option>
       <option th:each="host : ${scanHosts}" th:value="${host.id}" th:text="${host.visibleName}"></option>
     </select></div>
   </div>
-  <p th:if="${scanHosts.isEmpty()}">Nenhum host MikroTik com autenticação cadastrada.</p>
+  <p th:if="${scanHosts.isEmpty()}">Nenhum host disponível para escanear.</p>
 </th:block>
 <th:block th:fragment="scanRows">
   <thead><tr>

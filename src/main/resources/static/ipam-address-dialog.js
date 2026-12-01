@@ -9,6 +9,7 @@
   const cancel = document.getElementById('ipam-manual-cancel');
   const save = document.getElementById('ipam-manual-save');
   const remove = document.getElementById('ipam-manual-delete');
+  let deleteUrl;
   const picker = window.setupGroupPicker(hostId, 'ipam-manual-host-label', 'Pesquisar host', {
     listLabel: 'Hosts',
     emptyText: 'Nenhum host encontrado.',
@@ -17,14 +18,22 @@
   function open(record, suggestedAddress = '') {
     const readOnly = Boolean(record && !record.id);
     id.value = record?.id ?? '';
+    deleteUrl = id.value ? form.action + '/' + encodeURIComponent(id.value) : null;
+    if (readOnly) {
+      const [address, prefixLength] = record.cidr.split('/');
+      const params = new URLSearchParams({
+        hostId: record.hostId, interfaceName: record.interfaceName, address, prefixLength,
+      });
+      deleteUrl = form.dataset.deleteDiscoveredUrl + '?' + params;
+    }
     cidr.value = record?.cidr ?? suggestedAddress;
     hostId.value = record?.hostId ?? '';
     interfaceName.value = record?.interfaceName ?? '';
     vid.value = record?.vid ?? '';
     for (const field of [cidr, hostId, interfaceName, vid]) field.disabled = readOnly;
     picker.sync();
-    save.disabled = remove.disabled = readOnly;
-    remove.hidden = !readOnly && !id.value;
+    save.disabled = readOnly;
+    remove.disabled = remove.hidden = !deleteUrl;
     title.textContent = readOnly ? record.cidr : record ? 'Editar IP Address' : 'Add IP Address';
     error.hidden = true;
     dialog.showModal();
@@ -58,12 +67,13 @@
   });
 
   remove.addEventListener('click', () => {
-    if (!id.value || remove.hidden || remove.disabled || !window.confirm('Confirma a exclusão deste endereço IP?')) return;
-    submitAddress(form.action + '/' + encodeURIComponent(id.value), { method: 'DELETE' },
+    if (!deleteUrl || remove.disabled || !window.confirm('Confirma a exclusão deste endereço IP?')) return;
+    submitAddress(deleteUrl, { method: 'DELETE' },
       remove, 'Não foi possível excluir o endereço IP.');
   });
 
   async function submitAddress(url, options, button, fallbackError) {
+    const saveWasDisabled = save.disabled;
     save.disabled = remove.disabled = close.disabled = cancel.disabled = true;
     button.classList.add('system-button-loading');
     button.setAttribute('aria-busy', 'true');
@@ -78,7 +88,9 @@
     } catch (failure) {
       error.textContent = failure.message;
       error.hidden = false;
-      save.disabled = remove.disabled = close.disabled = cancel.disabled = false;
+      save.disabled = saveWasDisabled;
+      remove.disabled = !deleteUrl;
+      close.disabled = cancel.disabled = false;
       button.classList.remove('system-button-loading');
       button.removeAttribute('aria-busy');
     }

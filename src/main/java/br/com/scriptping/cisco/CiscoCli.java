@@ -9,8 +9,12 @@ import java.util.regex.Pattern;
 
 /** IOS XE operational CLI only; never enters configuration mode or changes device configuration. */
 public class CiscoCli implements AutoCloseable {
+    public static final String IPAM_VLANS = "show interfaces | include (line protocol|Encapsulation 802.1Q)";
+    public static final String IPAM_IPV4 = "show ip interface | include (line protocol|Internet address|Secondary address)";
+    public static final String IPAM_IPV6 = "show ipv6 interface | include (line protocol|subnet is)";
     private static final int COMMAND_TIMEOUT_SECONDS = 10;
-    private static final Set<String> COMMANDS = Set.of("terminal length 0", "terminal width 512", "show version", "show interfaces", "show interfaces description");
+    private static final Set<String> COMMANDS = Set.of("terminal length 0", "terminal width 512", "show version",
+        "show interfaces", "show interfaces description", IPAM_VLANS, IPAM_IPV4, IPAM_IPV6);
     static final String PORT = "(?:GigabitEthernet|TenGigabitEthernet|Port-channel|Loopback|Virtual-Access)[0-9]{1,6}(?:/[0-9]{1,6}){0,2}(?:\\.[0-9]{1,6})?";
     private static final Pattern PORT_COMMAND = Pattern.compile("show interfaces " + PORT);
     private final ChannelShell channel;

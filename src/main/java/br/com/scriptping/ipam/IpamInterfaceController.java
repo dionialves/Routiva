@@ -59,7 +59,10 @@ class IpamInterfaceController {
         if (Boolean.TRUE.equals(model.asMap().get("isAdmin"))) {
             var credentials = hosts.credentials();
             model.addAttribute("scanHosts", sortedHosts.stream()
-                .filter(host -> credentials.containsKey(host.id()) && "MikroTik".equals(credentials.get(host.id()).manufacturer()))
+                .filter(host -> {
+                    var saved = credentials.get(host.id());
+                    return IpamInterfaceDiscovery.missingCredentials(saved) || IpamInterfaceDiscovery.supports(saved.manufacturer());
+                })
                 .toList());
         }
         addressRows(model);
@@ -172,10 +175,43 @@ class IpamInterfaceController {
             : ResponseEntity.status(404).body("Cadastro manual não encontrado.");
     }
 
+    @DeleteMapping("/api/ipam/interface-discovery/addresses")
+    ResponseEntity<String> deleteDiscovered(@RequestParam String hostId, @RequestParam String interfaceName,
+                                            @RequestParam String address, @RequestParam int prefixLength) {
+        return addresses.deleteDiscovered(hostId, interfaceName, address, prefixLength)
+            ? ResponseEntity.noContent().build()
+            : ResponseEntity.status(404).body("Endereço escaneado não encontrado.");
+    }
+
+    record AddressSelection(Long manualId, String hostId, String interfaceName, String address, Integer prefixLength) {
+        boolean valid() {
+            return manualId != null ? manualId > 0 : hostId != null && !hostId.isBlank()
+                && interfaceName != null && !interfaceName.isBlank() && address != null && !address.isBlank()
+                && prefixLength != null && prefixLength >= 0 && prefixLength <= 128;
+        }
+    }
+
+    @PostMapping("/api/ipam/interface-addresses/bulk-delete")
+    @org.springframework.transaction.annotation.Transactional
+    ResponseEntity<String> deleteSelected(@RequestBody List<AddressSelection> selected) {
+        if (selected.isEmpty() || selected.size() > 50 || selected.stream().anyMatch(row -> row == null || !row.valid())) {
+            return ResponseEntity.badRequest().body("Selecione de 1 a 50 endereços válidos.");
+        }
+        for (var row : selected) {
+            if (row.manualId() != null) {
+                addresses.deleteManual(row.manualId());
+            } else {
+                addresses.deleteDiscovered(row.hostId(), row.interfaceName(), row.address(), row.prefixLength());
+            }
+        }
+        return ResponseEntity.noContent().build();
+    }
+
     private static final String PENDING_SCAN = IpamInterfaceController.class.getName() + ".pending";
-    private record PendingScan(String token, String hostId, Instant expires, List<IpamAddressRepository.Discovered> rows) {}
+    private record PendingScan(String token, String hostId, Instant expires, List<IpamAddressRepository.Discovered> rows,
+                               boolean vlanRead) {}
     record ScanRow(String cidr, String interfaceName, Integer vid) {}
-    record ScanPreview(String token, List<ScanRow> rows, boolean ipv6Read) {}
+    record ScanPreview(String token, List<ScanRow> rows, boolean ipv6Read, boolean zabbixFallback, boolean vlanRead) {}
     record Inclusion(String token, List<Integer> selected) {}
     record InclusionResult(int inserted) {}
 
@@ -184,9 +220,11 @@ class IpamInterfaceController {
         try {
             var result = discovery.scan(hostId);
             String token = UUID.randomUUID().toString();
-            session.setAttribute(PENDING_SCAN, new PendingScan(token, hostId, Instant.now().plusSeconds(600), result.rows()));
+            session.setAttribute(PENDING_SCAN, new PendingScan(token, hostId, Instant.now().plusSeconds(600),
+                result.rows(), result.vlanRead()));
             return ResponseEntity.ok(new ScanPreview(token, result.rows().stream()
-                .map(row -> new ScanRow(row.cidr(), row.interfaceName(), row.vlanVid())).toList(), result.ipv6Read()));
+                .map(row -> new ScanRow(row.cidr(), row.interfaceName(), row.vlanVid())).toList(),
+                result.ipv6Read(), result.zabbixFallback(), result.vlanRead()));
         } catch (ResponseStatusException ex) {
             LOG.warn("Falha na descoberta de interfaces do host {}", hostId, ex);
             return ResponseEntity.status(ex.getStatusCode()).body(ex.getReason());
@@ -208,7 +246,7 @@ class IpamInterfaceController {
         }
         try {
             var selected = inclusion.selected().stream().distinct().sorted().map(scan.rows()::get).toList();
-            return ResponseEntity.ok(new InclusionResult(discovery.include(scan.hostId(), selected)));
+            return ResponseEntity.ok(new InclusionResult(discovery.include(scan.hostId(), selected, scan.vlanRead())));
         } catch (ResponseStatusException ex) {
             return ResponseEntity.status(ex.getStatusCode()).body(ex.getReason());
         } catch (RuntimeException ex) {

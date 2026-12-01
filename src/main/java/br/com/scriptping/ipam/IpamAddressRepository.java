@@ -62,7 +62,7 @@ class IpamAddressRepository {
             entry.lastReadAt(), entry.manualId()) == 1;
     }
 
-    int includeDiscovered(String hostId, List<Discovered> rows) {
+    int includeDiscovered(String hostId, List<Discovered> rows, boolean vlanRead) {
         if (jdbc.queryForList("SELECT host_id FROM app_host WHERE host_id=? FOR UPDATE", String.class, hostId).isEmpty()) {
             throw new org.springframework.web.server.ResponseStatusException(
                 org.springframework.http.HttpStatus.NOT_FOUND, "Host não encontrado.");
@@ -70,22 +70,32 @@ class IpamAddressRepository {
         long readAt = System.currentTimeMillis();
         int inserted = 0;
         for (var row : rows) {
+            int refreshed = jdbc.update("""
+                UPDATE ipam_discovered_address SET last_read_at=?, vlan_vid=CASE WHEN ? THEN ? ELSE vlan_vid END
+                WHERE host_id=? AND interface_name=? AND address=?
+                """, readAt, vlanRead, row.vlanVid(), hostId, row.interfaceName(), row.address());
+            if (refreshed > 0) continue;
             inserted += jdbc.update("""
                 INSERT INTO ipam_discovered_address (host_id, interface_name, address, prefix_length, vlan_vid, last_read_at)
                 SELECT ?, ?, ?, ?, ?, ?
                 WHERE NOT EXISTS (
-                    SELECT 1 FROM ipam_discovered_address WHERE host_id=? AND interface_name=? AND address=?
-                    UNION ALL
                     SELECT 1 FROM ipam_manual_interface_address WHERE host_id=? AND interface_name=? AND address=?
                 )
                 """, hostId, row.interfaceName(), row.address(), row.prefixLength(), row.vlanVid(), readAt,
-                hostId, row.interfaceName(), row.address(), hostId, row.interfaceName(), row.address());
+                hostId, row.interfaceName(), row.address());
         }
         return inserted;
     }
 
     boolean deleteManual(long id) {
         return jdbc.update("DELETE FROM ipam_manual_interface_address WHERE id=?", id) == 1;
+    }
+
+    boolean deleteDiscovered(String hostId, String interfaceName, String address, int prefixLength) {
+        return jdbc.update("""
+            DELETE FROM ipam_discovered_address
+            WHERE host_id=? AND interface_name=? AND address=? AND prefix_length=?
+            """, hostId, interfaceName, address, prefixLength) == 1;
     }
 
     boolean lockPrefix(long id) {

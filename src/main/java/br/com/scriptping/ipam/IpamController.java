@@ -285,6 +285,31 @@ public class IpamController {
         addresses.deletePrefix(id);
     }
 
+    @PostMapping("/api/ipam/prefixes/bulk-delete")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @org.springframework.transaction.annotation.Transactional
+    public void deletePrefixes(@RequestBody List<Long> ids) {
+        validateSelection(ids, 50);
+        var prefixLengths = repository.prefixes(null).stream().collect(Collectors.toMap(
+            IpamRepository.Prefix::id, prefix -> IpPrefix.parse(prefix.cidr()).length()));
+        ids.stream().distinct().sorted(Comparator.<Long>comparingInt(id -> prefixLengths.getOrDefault(id, -1))
+            .reversed().thenComparingLong(Long::longValue)).forEach(this::deletePrefix);
+    }
+
+    @PostMapping("/api/ipam/vlans/bulk-delete")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @org.springframework.transaction.annotation.Transactional
+    public void deleteVlans(@RequestBody List<Long> ids) {
+        validateSelection(ids, 25);
+        ids.stream().distinct().sorted().forEach(this::deleteVlan);
+    }
+
+    private static void validateSelection(List<Long> ids, int limit) {
+        if (ids.isEmpty() || ids.size() > limit || ids.stream().anyMatch(id -> id == null || id <= 0)) {
+            throw new IllegalArgumentException("Selecione de 1 a " + limit + " registros válidos.");
+        }
+    }
+
     @DeleteMapping("/api/ipam/vlans/{vlanId}/interfaces/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteMembership(@PathVariable long vlanId, @PathVariable long id) {
