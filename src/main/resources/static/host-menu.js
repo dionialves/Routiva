@@ -163,5 +163,17 @@ window.HostMenu = (() => {
     container.append(menu);
     return menu;
   }
-  return { attach, winboxUrl, openTerminal };
+  function attachTableLinks(tableBody) {
+    const canConfigure = Boolean(document.getElementById('host-dialog'));
+    for (const link of tableBody.querySelectorAll('[data-ipam-host-link]')) {
+      attach(link, link.parentElement, {
+        ip: link.dataset.ipamHostAddress,
+        hostId: link.dataset.ipamHostLink,
+        fallbackUrl: link.href,
+        canConfigure,
+      });
+    }
+  }
+
+  return { attach, attachTableLinks, winboxUrl, openTerminal };
 })();

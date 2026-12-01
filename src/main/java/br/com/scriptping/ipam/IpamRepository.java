@@ -83,6 +83,19 @@ class IpamRepository {
                 rs.getString("mode"), rs.getString("description")), vlanId);
     }
 
+    record InterfaceKey(String hostId, String interfaceName) {}
+    record InterfaceVlan(InterfaceKey key, long id, int vid, String name) {}
+
+    List<InterfaceVlan> interfaceVlans() {
+        return jdbc.query("""
+            SELECT membership.host_id, membership.interface_name, vlan.id, vlan.vid, vlan.name
+            FROM ipam_vlan_interface membership
+            JOIN ipam_vlan vlan ON vlan.id = membership.vlan_id
+            ORDER BY vlan.vid, vlan.id
+            """, (rs, row) -> new InterfaceVlan(new InterfaceKey(rs.getString(1), rs.getString(2)),
+                rs.getLong(3), rs.getInt(4), rs.getString(5)));
+    }
+
     boolean save(Vlan vlan) {
         Object[] fields = {vlan.vid(), vlan.domain(), vlan.name(), vlan.purpose(), vlan.status(), vlan.description()};
         if (vlan.id() == 0) {

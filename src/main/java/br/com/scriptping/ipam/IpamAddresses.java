@@ -157,10 +157,10 @@ class IpamAddresses {
         var byId = tree.stream().collect(Collectors.toMap(row -> row.prefix().id(), Function.identity()));
         var nextAddresses = new java.util.HashMap<Long, String>();
         var hosts = inventory.all();
-        var interfaces = inventory.inventoryInterfaces();
+        var equipment = addresses.discovered();
         for (var row : tree) {
             if (row.parent() != null && byId.containsKey(row.parent())) continue;
-            for (var span : spans(snapshot(row.prefix().id(), configured, hosts, interfaces))) {
+            for (var span : spans(snapshot(row.prefix().id(), configured, hosts, equipment))) {
                 var size = span.size();
                 var used = span.state() == State.USED || span.state() == State.CONFLICT ? size : ZERO;
                 var reserved = span.state() == State.RESERVED ? size : ZERO;
@@ -201,12 +201,12 @@ class IpamAddresses {
         var originalObserved = original == null ? List.<Observed>of()
             : snapshot.observed().getOrDefault(original.network(), List.of());
         if (input.locked() && originalObserved.isEmpty()) {
-            throw conflict("A associação do Zabbix foi alterada. Atualize a página antes de salvar.");
+            throw conflict("A associação do inventário foi alterada. Atualize a página antes de salvar.");
         }
         boolean editingInventory = !originalObserved.isEmpty()
             && (previous == null || !isConflict(previous, originalObserved));
         if (editingInventory && !original.network().equals(value)) {
-            throw conflict("O endereço do inventário é controlado pelo Zabbix.");
+            throw conflict("O endereço é controlado pelo inventário.");
         }
 
         State status = state(input.state());
@@ -217,7 +217,7 @@ class IpamAddresses {
             boolean editingExisting = original != null && original.network().equals(value);
             if (!editingExisting || observed.size() != 1 || status != State.USED
                 || !observed.getFirst().hostId().equals(hostId)) {
-                throw conflict("O endereço possui uma associação no inventário do Zabbix.");
+                throw conflict("O endereço possui uma associação no inventário.");
             }
             if (previous != null && hostId.equals(previous.hostId()) && isDocumentedInterface(previous.interfaceName())) {
                 interfaceName = previous.interfaceName();
@@ -278,11 +278,11 @@ class IpamAddresses {
     }
 
     private Snapshot snapshot(long id, List<IpamRepository.Prefix> configured) {
-        return snapshot(id, configured, editorHosts(), inventory.inventoryInterfaces());
+        return snapshot(id, configured, editorHosts(), addresses.discovered());
     }
 
     private Snapshot snapshot(long id, List<IpamRepository.Prefix> configured, List<ManagedHost> hosts,
-                              List<HostRepository.InventoryInterface> interfaces) {
+                              List<IpamAddressRepository.Discovered> equipment) {
         var prefix = configured.stream().filter(candidate -> candidate.id() == id).findFirst()
             .orElseThrow(IpamAddresses::notFound);
         var root = new Block(prefix, IpPrefix.parse(prefix.cidr()));
@@ -297,12 +297,8 @@ class IpamAddresses {
 
         var byHost = hosts.stream().collect(Collectors.toMap(ManagedHost::id, Function.identity()));
         var discovered = new TreeMap<BigInteger, Map<String, Observed>>();
-        for (var port : interfaces) {
-            observe(ranges, root.network(), discovered, byHost.get(port.hostId()), port.ip(),
-                port.interfaceId().isBlank() ? "" : "Zabbix #" + port.interfaceId());
-        }
-        for (var host : hosts) {
-            observe(ranges, root.network(), discovered, host, host.useIp() ? host.ip() : host.dns(), "");
+        for (var port : equipment) {
+            observe(ranges, root.network(), discovered, byHost.get(port.hostId()), port.address(), port.interfaceName());
         }
         var observed = new TreeMap<BigInteger, List<Observed>>();
         discovered.forEach((value, candidates) -> observed.put(value, List.copyOf(candidates.values())));
@@ -363,7 +359,7 @@ class IpamAddresses {
                     .putIfAbsent(host.id(), hostAssociation(host, port));
             }
         } catch (IllegalArgumentException ignored) {
-            // Inventory entries may contain unresolved Zabbix macros.
+            // Ignore invalid persisted addresses.
         }
     }
 
@@ -408,7 +404,7 @@ class IpamAddresses {
         String port = locked && primary != null
             ? observedInterface(primary, manual) : manual == null || manual.hostId() == null ? "" : manual.interfaceName();
         String origin = observed.isEmpty() ? (manual == null ? "" : "Manual")
-            : manual == null ? "Zabbix" : "Zabbix e registro manual";
+            : manual == null ? "Equipamento" : "Equipamento e registro manual";
         var displayHosts = new ArrayList<Observed>();
         for (var host : observed) {
             displayHosts.add(new Observed(host.hostId(), host.hostName(), observedInterface(host, manual), host.accessAddress()));

@@ -4,7 +4,7 @@
 <meta name="_csrf_header" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
 <meta name="is-admin" th:content="${isAdmin}">
 <script src="/security.js?v=1" defer></script>
-<script src="/query-filters.js?v=20261129-active" defer></script>
+<script src="/query-filters.js?v=20261201-segmented" defer></script>
 </th:block>
 <svg th:fragment="icon(name)" class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use th:href="${'/icons.svg#' + name}"></use></svg>
 <aside th:fragment="sidebar(active)" class="sidebar" id="sidebar" aria-label="Menu principal">
@@ -16,14 +16,15 @@
 <a href="/ap" title="Access Point" th:classappend="${active == 'ap'} ? 'active'" th:attr="aria-current=${active == 'ap'} ? 'page' : null"><svg th:replace="~{shell :: icon('radio-tower')}"></svg><span>Access Point</span></a>
 <a href="/clientes/radio" title="Clientes Rádio" th:classappend="${active == 'radio-clients'} ? 'active'" th:attr="aria-current=${active == 'radio-clients'} ? 'page' : null"><svg th:replace="~{shell :: icon('wifi')}"></svg><span>Clientes Rádio</span></a>
 <a href="/mapas" title="Mapas" th:classappend="${active == 'maps'} ? 'active'" th:attr="aria-current=${active == 'maps'} ? 'page' : null"><svg th:replace="~{shell :: icon('map')}"></svg><span>Mapas</span></a>
-<div class="sidebar-group" data-sidebar-group="ipam">
-  <button type="button" class="sidebar-group-toggle" aria-controls="ipam-submenu" th:attr="aria-expanded=${active == 'ipam-prefixes' or active == 'ipam-vlans'}" title="IPAM">
+<div class="sidebar-group" data-sidebar-group="ipam" th:if="${isAdmin}">
+  <button type="button" class="sidebar-group-toggle" aria-controls="ipam-submenu" th:attr="aria-expanded=${active == 'ipam-prefixes' or active == 'ipam-vlans' or active == 'ipam-interfaces'}" title="IPAM">
     <svg th:replace="~{shell :: icon('network')}"></svg><span>IPAM</span>
     <svg class="ui-icon nav-chevron" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#chevron-right"></use></svg>
   </button>
-  <div id="ipam-submenu" class="sidebar-submenu" th:hidden="${active != 'ipam-prefixes' and active != 'ipam-vlans'}">
+  <div id="ipam-submenu" class="sidebar-submenu" th:hidden="${active != 'ipam-prefixes' and active != 'ipam-vlans' and active != 'ipam-interfaces'}">
     <a href="/ipam/redes" title="Prefixos" th:classappend="${active == 'ipam-prefixes'} ? 'active'" th:attr="aria-current=${active == 'ipam-prefixes'} ? 'page' : null"><span>Prefixos</span></a>
     <a href="/ipam/vlans" title="VLANs" th:classappend="${active == 'ipam-vlans'} ? 'active'" th:attr="aria-current=${active == 'ipam-vlans'} ? 'page' : null"><span>VLANs</span></a>
+    <a href="/ipam/ipaddresses" title="IP Addresses" th:classappend="${active == 'ipam-interfaces'} ? 'active'" th:attr="aria-current=${active == 'ipam-interfaces'} ? 'page' : null"><span>IP Addresses</span></a>
   </div>
 </div>
 <a th:if="${isAdmin}" href="/backup" title="Backup" th:classappend="${active == 'backup'} ? 'active'" th:attr="aria-current=${active == 'backup'} ? 'page' : null"><svg th:replace="~{shell :: icon('download')}"></svg><span>Backup</span></a>

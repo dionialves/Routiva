@@ -1,35 +1,36 @@
 <!doctype html>
 <html xmlns:th="http://www.thymeleaf.org"><head>
-<th:block th:fragment="base"><link rel="stylesheet" href="/style.css?v=20261129-breadcrumb-color"><script src="/table-pagination.js?v=20261129-large-pages" defer></script><script src="/table-sort.js?v=20261127-opt-out" defer></script><script src="/table-state.js?v=20261127" defer></script><script src="/modal-tabs.js?v=20261120" defer></script></th:block>
+<th:block th:fragment="base"><link rel="stylesheet" href="/style.css?v=20261201-equipment"><script src="/table-pagination.js?v=20261129-large-pages" defer></script><script src="/table-sort.js?v=20261127-opt-out" defer></script><script src="/table-state.js?v=20261127" defer></script><script src="/modal-tabs.js?v=20261120" defer></script></th:block>
 <link th:fragment="actions" rel="stylesheet" href="/buttons.css?v=20261129-filter-active">
-<link th:fragment="filters" rel="stylesheet" href="/query-filters.css?v=20261129-adaptive">
+<link th:fragment="filters" rel="stylesheet" href="/query-filters.css?v=20261201-segmented">
 <link th:fragment="layout" rel="stylesheet" href="/page-layout.css?v=20261129-breadcrumb-color">
 <link th:fragment="dialogStyles" rel="stylesheet" href="/form-dialog.css?v=20261129-standard">
-<link th:fragment="picker" rel="stylesheet" href="/multi-picker.css?v=20261126-single-line-results">
+<link th:fragment="picker" rel="stylesheet" href="/multi-picker.css?v=20261201-picker-width">
 <link th:fragment="analysisDialogStyles" rel="stylesheet" href="/analysis-dialog.css?v=20261127-table-review">
 </head><body>
 <div th:fragment="breadcrumbHeading(iconName, items, title, description, titleAdornment)" class="system-breadcrumb-heading">
-  <nav th:if="${items != null and !items.isEmpty()}" class="system-breadcrumb" aria-label="Localização">
-    <ol>
-      <li th:each="item, position : ${items}">
-        <span class="system-breadcrumb-icon" th:if="${position.first and iconName != null}">
-          <svg th:replace="~{shell :: icon(${iconName})}"></svg>
-        </span>
-        <span class="system-breadcrumb-separator" th:unless="${position.first}">
-          <svg th:replace="~{shell :: icon('chevron-right')}"></svg>
-        </span>
-        <span th:if="${position.last}" aria-current="page" th:text="${item.label}"></span>
-        <a th:if="${!position.last and item.url != null}" th:href="@{${item.url}}" th:text="${item.label}"></a>
-        <span th:if="${!position.last and item.url == null}" th:text="${item.label}"></span>
-      </li>
-    </ol>
-  </nav>
+  <th:block th:replace="~{design-system :: breadcrumb(${iconName}, ${items})}"></th:block>
   <div class="system-page-title">
     <h1 th:text="${title}"></h1>
     <th:block th:replace="${titleAdornment}"></th:block>
   </div>
   <p th:unless="${#strings.isEmpty(description)}" class="system-page-description" th:text="${description}"></p>
 </div>
+<nav th:fragment="breadcrumb(iconName, items)" th:if="${items != null and !items.isEmpty()}" class="system-breadcrumb" aria-label="Localização">
+  <ol>
+    <li th:each="item, position : ${items}">
+      <span class="system-breadcrumb-icon" th:if="${position.first and iconName != null}">
+        <svg th:replace="~{shell :: icon(${iconName})}"></svg>
+      </span>
+      <span class="system-breadcrumb-separator" th:unless="${position.first}">
+        <svg th:replace="~{shell :: icon('chevron-right')}"></svg>
+      </span>
+      <span th:if="${position.last}" aria-current="page" th:text="${item.label}"></span>
+      <a th:if="${!position.last and item.url != null}" th:href="@{${item.url}}" th:text="${item.label}"></a>
+      <span th:if="${!position.last and item.url == null}" th:text="${item.label}"></span>
+    </li>
+  </ol>
+</nav>
 <article th:fragment="indicator(title, valueId, description, descriptionId)" th:replace="~{design-system :: indicatorValue(${title}, ${valueId}, '—', ${description}, ${descriptionId}, '')}"></article>
 <article th:fragment="indicatorValue(title, valueId, value, description, descriptionId, valueClass)" class="card">
   <h2 th:text="${title}"></h2>

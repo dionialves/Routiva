@@ -1,7 +1,8 @@
 /* Shared clear action for page queries; never reset editable settings or import selections. */
 document.addEventListener('DOMContentLoaded', () => {
   if (location.pathname === '/ap' || location.pathname.startsWith('/ap/')) return;
-  const filterSelector = 'select, input[type="search"], input[type="text"], input[type="checkbox"]';
+  const filterSelector = 'select, input[type="search"], input[type="text"], input[type="checkbox"], input[type="radio"]';
+  const isChoice = control => control.type === 'checkbox' || control.type === 'radio';
   const pickerPanel = '.incident-picker-panel, .group-picker-panel, .single-picker-popover';
   const defaultOption = select => [...select.options].findLast(option => option.defaultSelected)
     ?? [...select.options].find(option => !option.disabled);
@@ -35,7 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const defaultValue = control.dataset.filterDefault ?? defaultOption(control)?.value;
           return defaultValue !== undefined && control.value !== defaultValue;
         }
-        return control.type === 'checkbox' ? control.checked !== control.defaultChecked : !!control.value.trim();
+        return isChoice(control) ? control.checked !== control.defaultChecked : !!control.value.trim();
       });
       button.toggleAttribute('data-filters-active', active);
     };
@@ -61,7 +62,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
       const fields = [...row.querySelectorAll(filterSelector)]
-        .filter(control => control.type !== 'checkbox' || !control.closest(pickerPanel));
+        .filter(control => !isChoice(control) || !control.closest(pickerPanel));
       for (const control of fields) {
         if (control.tagName === 'SELECT') {
           if (control.multiple) {
@@ -69,12 +70,12 @@ document.addEventListener('DOMContentLoaded', () => {
           } else {
             control.value = control.dataset.filterDefault ?? defaultOption(control)?.value ?? '';
           }
-        } else if (control.type === 'checkbox') {
+        } else if (isChoice(control)) {
           control.checked = control.defaultChecked;
         } else control.value = '';
       }
       for (const control of fields) {
-        const eventType = control.tagName === 'SELECT' || control.type === 'checkbox' ? 'change' : 'input';
+        const eventType = control.tagName === 'SELECT' || isChoice(control) ? 'change' : 'input';
         control.dispatchEvent(new Event(eventType, { bubbles: true }));
       }
       update();

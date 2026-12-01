@@ -61,7 +61,6 @@ public class IpamController {
     @org.springframework.transaction.annotation.Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public String prefixes(Model model) {
         prepare(model, "prefixes");
-        model.addAttribute("breadcrumbs", List.of(new BreadcrumbItem("IPAM", "/ipam"), new BreadcrumbItem("Prefixos")));
         var prefixes = repository.prefixes(null);
         var tree = PrefixTree.rows(prefixes, repository.prefixParents(prefixes));
         var overview = addresses.overview(prefixes, tree);
@@ -88,18 +87,16 @@ public class IpamController {
         model.addAttribute("detail", detail);
         boolean ipTab = "ips".equals(aba);
         model.addAttribute("ipTab", ipTab);
-        boolean rangesTab = "intervalos".equals(aba);
-        model.addAttribute("rangesTab", rangesTab);
-        model.addAttribute("prefixDetailTab", !ipTab && !rangesTab);
-        if (!ipTab && !rangesTab) {
+        model.addAttribute("prefixDetailTab", !ipTab);
+        if (!ipTab) {
             var overview = addresses.overview(prefixes, tree.subList(start - 1, end));
             model.addAttribute("prefixUsage", overview.usage());
             model.addAttribute("nextAddresses", overview.nextAddresses());
         }
         if (ipTab || Boolean.TRUE.equals(model.asMap().get("isAdmin"))) {
             if (!pagina.matches("[0-9]{1,40}")) throw new IllegalArgumentException("Página inválida.");
-            if (ipTab || rangesTab) {
-                var addressView = addresses.view(id, prefixes, modo, status, new BigInteger(pagina), ipTab ? coluna : 0, ipTab && decrescente);
+            if (ipTab) {
+                var addressView = addresses.view(id, prefixes, modo, status, new BigInteger(pagina), coluna, decrescente);
                 model.addAttribute("addressView", addressView);
                 model.addAttribute("addressHosts", addressView.hosts());
                 model.addAttribute("addressStates", IpamAddresses.State.values());
@@ -125,7 +122,6 @@ public class IpamController {
     @GetMapping("/ipam/vlans")
     public String vlans(Model model) {
         prepare(model, "vlans");
-        model.addAttribute("breadcrumbs", List.of(new BreadcrumbItem("IPAM", "/ipam"), new BreadcrumbItem("VLANs")));
         return "ipam";
     }
 

@@ -21,7 +21,6 @@
     const rows = Array.from(tree.rows);
     const filters = Array.from(document.querySelectorAll('[data-ipam-filter]'));
     const pageSize = 50;
-    const hideSinglePageControls = !prefixPager.closest('#ipam-prefix-panel');
     const byId = new Map(rows.map(row => [row.dataset.id, row]));
     const siblings = new Map();
     const expandTree = document.getElementById('ipam-tree-expand');
@@ -128,7 +127,6 @@
         page = next;
         render();
       });
-      prefixPager.classList.toggle('ipam-single-page', hideSinglePageControls && visible.length <= pageSize);
       TablePagination.updateCount(tree.id, filtering ? matches.size : rows.length);
     }
 
@@ -249,16 +247,7 @@
       url.searchParams.set('pagina', page.toString());
       window.location.assign(url);
     });
-    pager.hidden = total <= BigInt(pageSize);
-    const canConfigure = Boolean(document.getElementById('host-dialog'));
-    for (const link of document.querySelectorAll('#ipam-address-rows [data-ipam-host-link]')) {
-      window.HostMenu.attach(link, link.parentElement, {
-        ip: link.dataset.ipamHostAddress,
-        hostId: link.dataset.ipamHostLink,
-        fallbackUrl: link.href,
-        canConfigure,
-      });
-    }
+    window.HostMenu.attachTableLinks(document.getElementById('ipam-address-rows'));
   }
 
   const dialog = document.getElementById('ipam-dialog');
@@ -285,7 +274,6 @@
     membership: '/api/ipam/vlans/' + form.dataset.vlanId + '/interfaces',
   };
   const titles = {
-    address: ['Novo endereço IP', 'Editar endereço IP'],
     vlan: ['Nova VLAN', 'Editar VLAN'],
     prefix: ['Novo prefixo', 'Editar prefixo'],
     membership: ['Adicionar interface', 'Editar interface'],
@@ -300,20 +288,20 @@
   let addressContext;
 
   function configureAddress(button) {
-    const { original, first, last, locked, readOnly, state, conflict } = button.dataset;
-    addressContext = { original, first, last, locked: locked === 'true', readOnly: readOnly === 'true' };
+    const { original, locked, readOnly, state, conflict } = button.dataset;
+    addressContext = { original, locked: locked === 'true', readOnly: readOnly === 'true' };
     const fields = form.elements;
     const immutable = addressContext.locked || addressContext.readOnly;
     fields.address.readOnly = immutable;
     fields.state.disabled = immutable;
-    fields.state.value = state === 'FREE' || !state ? 'USED' : state;
+    fields.state.value = state || 'USED';
     host.disabled = immutable;
     fields.interfaceName.readOnly = immutable;
     form.querySelector('[data-ipam-fields="address"] [name="description"]').readOnly = addressContext.readOnly;
-    origin.hidden = !original && !first;
-    origin.textContent = original && button.dataset.origin
+    origin.hidden = !button.dataset.origin;
+    origin.textContent = button.dataset.origin
       ? 'Origem: ' + button.dataset.origin + (conflict === 'true' ? ' · Conflito de associação' : '')
-      : first ? (first === last ? 'Endereço disponível: ' + first : 'Intervalo disponível: ' + first + ' – ' + last) : '';
+      : '';
     save.hidden = addressContext.readOnly;
     remove.hidden = addressContext.readOnly || !id;
   }
@@ -408,6 +396,7 @@
     const button = event.target.closest('[data-ipam-edit]');
     if (!button || busy) return;
     kind = button.dataset.ipamEdit;
+    form.classList.toggle('ipam-section-editor', kind === 'prefix' || kind === 'vlan');
     parentId = button.dataset.parentId;
     id = button.dataset.id;
     form.reset();
@@ -420,7 +409,7 @@
       if (field.type === 'checkbox') field.checked = value === 'true';
       else field.value = value;
     }
-    title.textContent = titles[kind][id || button.dataset.original ? 1 : 0];
+    title.textContent = kind === 'address' ? 'Editar endereço IP' : titles[kind][id ? 1 : 0];
     save.hidden = false;
     remove.hidden = !id;
     if (kind === 'address') {
@@ -492,8 +481,8 @@
     }
     if (id) data.id = id;
     if (kind === 'address') {
-      const { original, first, last, locked } = addressContext;
-      Object.assign(data, { original, first, last, locked, hostId: host.value, state: form.elements.state.value });
+      const { original, locked } = addressContext;
+      Object.assign(data, { original, locked, hostId: host.value, state: form.elements.state.value });
     }
     if (kind === 'prefix') {
       data.vlanId = data.vlanId || null;

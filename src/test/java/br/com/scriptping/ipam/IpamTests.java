@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -33,6 +34,137 @@ class IpamTests {
     @Autowired JdbcTemplate jdbc;
     @Autowired HostRepository hosts;
     @MockitoBean MapZabbixReadings interfaces;
+    @MockitoBean br.com.scriptping.ubiquiti.UbiquitiSsh ssh;
+    @Autowired br.com.scriptping.hosts.HostSecrets secrets;
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void reportsAnActionableErrorWhenTheStoredPasswordCannotBeRead() throws Exception {
+        hosts.put(new ManagedHost("321", "router", "Roteador", List.of(), List.of(), null,
+            "192.0.2.3", "", true, "161", 2, "", true, null, true, 0, 0, "", ""));
+        jdbc.update("""
+            INSERT INTO host_authentication (host_id, manufacturer, api_login, api_password, api_port,
+                enabled, connection_status, verified_ip)
+            VALUES ('321', 'MikroTik', 'teste', 'senha-invalida', NULL, TRUE, 'ACTIVE', '192.0.2.3')
+            """);
+        mvc.perform(post("/api/ipam/interface-discovery").with(csrf()).param("hostId", "321"))
+            .andExpect(status().isConflict())
+            .andExpect(content().string(
+                "Não foi possível ler a senha cadastrada. Confira a chave de proteção do app ou informe a senha novamente no host."));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void rendersDiscoveredAddressesAndUsesThemInPrefixInventory() throws Exception {
+        hosts.put(new ManagedHost("321", "router", "Roteador", List.of(), List.of(), null,
+            "192.0.2.3", "", true, "161", 2, "", true, null, true, 0, 0, "", ""));
+        write("/api/ipam/prefixes", """
+            {"cidr":"10.20.8.0/24","purpose":"MANAGEMENT","status":"ACTIVE"}
+            """, 204);
+        jdbc.update("""
+            INSERT INTO host_authentication (host_id, manufacturer, api_login, api_password, enabled, connection_status, verified_ip)
+            VALUES ('321', 'MikroTik', 'teste', ?, TRUE, 'ACTIVE', '192.0.2.3')
+            """, secrets.encrypt("teste"));
+        jdbc.update("UPDATE app_host SET ssh_port=2300 WHERE host_id='321'");
+        var link = org.mockito.Mockito.mock(br.com.scriptping.ubiquiti.UbiquitiSsh.Link.class);
+        when(ssh.connect("192.0.2.3", new br.com.scriptping.equipment.EquipmentProvider.Connection("teste", "teste", 2300)))
+            .thenReturn(link);
+        when(link.routerOsVlans()).thenReturn("IPAM-BEGIN\nGerência POP\t238\nSem endereço\t932\nIPAM-END\n");
+        when(link.routerOsAddresses(false)).thenReturn(
+            "IPAM-BEGIN\n10.20.8.10/24\tGerência POP\n10.20.8.11/24\tGerência POP\n10.20.8.99/24\tGerência POP\nIPAM-END\n");
+        when(link.routerOsAddresses(true)).thenReturn(
+            "IPAM-BEGIN\n2001:db8::1/64\tbridge\nfe80::a55:31ff:fe92:8b5d/64\tbridge\nfebf::1/64\tbridge\nIPAM-END\n");
+        mvc.perform(get("/ipam/interfaces")).andExpect(redirectedUrl("/ipam/ipaddresses"));
+        var session = new MockHttpSession();
+        String token = preview(session, 4, true);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ipam_discovered_address", Integer.class)).isZero();
+        include(session, token, "0,1,3", 3);
+        include(session, token, "0,1,3", 0);
+        assertThat(page("/ipam/ipaddresses/rows")).containsSubsequence(
+            ">10.20.8.10/24</button>", ">Gerência POP</td>", ">238</span>")
+            .doesNotContain(">932</span>", "10.20.8.99", "<html");
+        write("/api/ipam/vlans", """
+            {"vid":"238","domain":"Backbone","name":"PPPoE","purpose":"PPPOE","status":"ACTIVE"}
+            """, 204);
+        long vlanId = jdbc.queryForObject("SELECT id FROM ipam_vlan WHERE vid=238", Long.class);
+        assertThat(page("/ipam/ipaddresses")).containsSubsequence(
+            ">IP Address</th>", ">Host</th>", ">Interface</th>", ">VID</th>", ">Prefixo</th>", ">VLAN</th>", ">Conflito</th>",
+            ">10.20.8.10/24</button>", ">Roteador</a>", ">Gerência POP</td>", "href=\"/ipam/vlans/" + vlanId + "\"", ">238</a>");
+        createPrefix("10.20.0.0/16");
+        assertThat(page("/ipam/ipaddresses")).contains(
+            "href=\"/ipam/redes/" + prefixId("10.20.8.0/24") + "\">10.20.8.0/24</a>",
+            "data-ipam-host-link=\"321\"", "data-ipam-host-address=\"192.0.2.3\"", "id=\"host-dialog\"",
+            "VLAN: vinculada", ">Não</td>", "Prefixo não encontrado", "VLAN: não detectada", "Última atualização")
+            .doesNotContain("href=\"/ipam/redes/" + prefixId("10.20.0.0/16") + "\"");
+        long readAt = jdbc.queryForObject("""
+            SELECT last_read_at FROM ipam_discovered_address WHERE address='2001:db8::1'
+            """, Long.class);
+        assertThat(readAt).isPositive();
+        write("/api/ipam/vlans", """
+            {"vid":"238","domain":"Outro domínio","name":"Outra VLAN","purpose":"PPPOE","status":"ACTIVE"}
+            """, 204);
+        assertThat(page("/ipam/ipaddresses")).contains("VLAN: VID duplicado")
+            .doesNotContain("href=\"/ipam/vlans/" + vlanId + "\"");
+        jdbc.update("""
+            INSERT INTO ipam_discovered_address (host_id, interface_name, address, prefix_length)
+            VALUES ('321', 'outra interface', '10.20.8.10', 24)
+            """);
+        assertThat(page("/ipam/ipaddresses")).contains(">Sim</td>");
+        assertThat(page("/ipam/ipaddresses")).contains("Roteador", "Gerência POP", "10.20.8.10/24",
+            "10.20.8.11/24", "2001:db8::1/64", "id=\"ipam-scan-submit\"", "name=\"_csrf\"")
+            .doesNotContain("fe80::a55:31ff:fe92:8b5d", "febf::1");
+        String detail = "/ipam/redes/" + prefixId("10.20.8.0/24") + "?aba=ips";
+        assertThat(page(detail)).contains("10.20.8.10", "10.20.8.11", "Gerência POP", "Equipamento");
+        var manualPath = "/api/ipam/manual-interface-addresses";
+        var manualForm = post(manualPath).with(csrf()).param("cidr", "10.20.8.12/24")
+            .param("prefixId", Long.toString(prefixId("10.20.8.0/24")))
+            .param("hostId", "321").param("interfaceName", "ether-1").param("vid", "238");
+        mvc.perform(manualForm).andExpect(status().isNoContent());
+        long manualId = jdbc.queryForObject("SELECT id FROM ipam_manual_interface_address WHERE address='10.20.8.12'", Long.class);
+        mvc.perform(post(manualPath).with(csrf()).param("id", Long.toString(manualId)).param("cidr", "10.20.8.12/25")
+            .param("hostId", "321").param("interfaceName", "ether_2").param("vid", "238")).andExpect(status().isNoContent());
+        mvc.perform(post(manualPath).with(csrf()).param("cidr", "10.20.8.12/24")
+            .param("hostId", "321").param("interfaceName", "ether 2")).andExpect(status().isBadRequest());
+        mvc.perform(post(manualPath).with(csrf()).param("cidr", "10.20.8.12/24")
+            .param("hostId", "321").param("interfaceName", "ether2").param("vid", "4095")).andExpect(status().isBadRequest());
+        long manualUpdatedAt = jdbc.queryForObject("SELECT updated_at FROM ipam_manual_interface_address WHERE id=?", Long.class, manualId);
+        assertThat(manualUpdatedAt).isPositive();
+        assertThat(page("/ipam/ipaddresses")).contains("10.20.8.12/25", "ether_2", "data-id=\"" + manualId + "\"",
+            "aria-label=\"Manual\"", "aria-label=\"Leitura automática\"", "id=\"ipam-manual-dialog\"");
+        when(link.routerOsAddresses(false)).thenReturn("IPAM-BEGIN\n10.20.8.11/24\tGerência POP\nIPAM-END\n");
+        when(link.routerOsAddresses(true)).thenThrow(new java.io.IOException("bad command name address"));
+        include(session, preview(session, 1, false), "0", 0);
+        assertThat(page("/ipam/ipaddresses")).contains("2001:db8::1/64");
+        assertThat(jdbc.queryForObject("""
+            SELECT last_read_at FROM ipam_discovered_address WHERE address='2001:db8::1'
+            """, Long.class)).isEqualTo(readAt);
+        assertThat(jdbc.queryForObject("SELECT updated_at FROM ipam_manual_interface_address WHERE id=?", Long.class, manualId))
+            .isEqualTo(manualUpdatedAt);
+        assertThat(page(detail)).contains("10.20.8.12", "ether_2");
+        assertThat(page("/ipam/ipaddresses")).contains("10.20.8.11/24").contains("10.20.8.10/24");
+        mvc.perform(delete(manualPath + "/" + manualId).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(delete(manualPath + "/" + manualId).with(csrf())).andExpect(status().isNotFound());
+        assertThat(page("/ipam/ipaddresses")).contains("10.20.8.11/24").doesNotContain("10.20.8.12/25");
+        org.assertj.core.api.Assertions.assertThatIllegalArgumentException().isThrownBy(() ->
+            IpamInterfaceDiscovery.parse("321", "IPAM-BEGIN\n10.20.8.10/24\tGerência POP", Map.of()));
+    }
+
+    private String preview(MockHttpSession session, int rows, boolean ipv6Read) throws Exception {
+        String body = mvc.perform(post("/api/ipam/interface-discovery").session(session).with(csrf()).param("hostId", "321"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.rows.length()").value(rows))
+            .andExpect(jsonPath("$.ipv6Read").value(ipv6Read))
+            .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return com.jayway.jsonpath.JsonPath.read(body, "$.token");
+    }
+
+    private void include(MockHttpSession session, String token, String selected, int inserted) throws Exception {
+        mvc.perform(post("/api/ipam/interface-discovery/include").session(session).with(csrf())
+                .contentType("application/json").content("""
+                    {"token":"%s","selected":[%s]}
+                    """.formatted(token, selected)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.inserted").value(inserted));
+    }
 
     @Test
     @WithMockUser(roles = "ADMIN")
@@ -99,6 +231,14 @@ class IpamTests {
             {"address":"10.20.1.2/24","state":"RESERVED"}
             """, 204);
         String detailPath = "/ipam/redes/" + root;
+        assertThat(page("/ipam/redes/" + leaf)).contains("id=\"ipam-manual-open\"", "id=\"ipam-manual-dialog\"",
+            "name=\"prefixId\" value=\"" + leaf + "\"", "/ipam-address-dialog.js");
+        mvc.perform(post("/api/ipam/manual-interface-addresses").with(csrf())
+                .param("prefixId", Long.toString(leaf)).param("cidr", "192.0.2.1/24")
+                .param("hostId", "321").param("interfaceName", "ether1"))
+            .andExpect(status().isBadRequest())
+            .andExpect(content().string("Informe um endereço IP dentro do prefixo selecionado."));
+
         assertThat(page("/ipam/redes"))
             .contains("data-parent=\"" + middle + "\"", "0,79%", "Container", "Subprefixos", "IPs utilizáveis", "Utilização", "href=\"" + detailPath + "\"")
             .contains("Descrição</th>", "Em uso</span>", "aria-sort=\"ascending\"")
@@ -132,13 +272,12 @@ class IpamTests {
 
     @Test
     @WithMockUser
-    void allowsConsultationAndRejectsWritesForRegularUsers() throws Exception {
-        assertThat(page("/ipam/redes")).contains("Prefixos").doesNotContain("id=\"ipam-dialog\"");
-        jdbc.update("INSERT INTO ipam_prefix (cidr, purpose, status, description) VALUES ('10.20.0.0/16', 'MANAGEMENT', 'ACTIVE', '')");
-        jdbc.update("INSERT INTO ipam_prefix (cidr, purpose, status, description) VALUES ('10.20.1.0/24', 'MANAGEMENT', 'ACTIVE', '')");
-        assertThat(page("/ipam/redes/" + prefixId("10.20.0.0/16")))
-            .contains("0,00%")
-            .doesNotContain("data-ipam-edit", "data-ipam-delete-prefix", "ipam-prefix-menu-trigger");
+    void hidesIpamAndRejectsDirectAccessForRegularUsers() throws Exception {
+        assertThat(page("/disponibilidade")).doesNotContain("data-sidebar-group=\"ipam\"");
+        for (String path : List.of("/ipam", "/ipam/redes", "/ipam/redes/1", "/ipam/vlans", "/ipam/vlans/1",
+                "/ipam/interfaces", "/ipam/ipaddresses", "/ipam/ipaddresses/rows", "/api/ipam/interfaces/321", "/api/ipam/prefixes/parent")) {
+            mvc.perform(get(path)).andExpect(status().isForbidden());
+        }
         write("/api/ipam/prefixes", "{}", 403);
         mvc.perform(delete("/api/ipam/vlans/1").with(csrf())).andExpect(status().isForbidden());
     }
@@ -193,7 +332,7 @@ class IpamTests {
 
     @Test
     @WithMockUser(roles = "ADMIN")
-    void derivesAddressesFromLocalInventoryAndPreservesReservations() throws Exception {
+    void derivesAddressesOnlyFromDiscoveryAndPreservesReservations() throws Exception {
         createPrefix("10.20.1.0/24");
         long id = prefixId("10.20.1.0/24");
         String path = "/ipam/redes/" + id + "?aba=ips";
@@ -202,15 +341,20 @@ class IpamTests {
             "", true, "161", 2, "", false, null, true, 0, 0, "", "");
         hosts.put(host);
         hosts.raw(host.id(), new com.fasterxml.jackson.databind.ObjectMapper().readTree("""
-            {"interfaces":[{"interfaceid":"42","ip":"10.20.1.1"},{"interfaceid":"43","ip":"10.20.1.10"}]}
+            {"interfaces":[{"interfaceid":"42","ip":"10.20.1.1"},{"interfaceid":"43","ip":"10.20.1.11"}]}
             """));
+        jdbc.update("""
+            INSERT INTO ipam_discovered_address (host_id, interface_name, address, prefix_length)
+            VALUES ('800', 'bridge', '10.20.1.1', 24), ('800', 'vlan238', '10.20.1.10', 24)
+            """);
         write(api, """
             {"address":"10.20.1.5/24","state":"RESERVED","first":"10.20.1.2","last":"10.20.1.9","description":"Enlace"}
             """, 204);
-        assertThat(page(path)).contains("RT POP", "10.20.1.1/24", "10.20.1.10/24", "10.20.1.5/24", "Zabbix #42", "Zabbix #43",
+        assertThat(page(path)).contains("RT POP", "10.20.1.1/24", "10.20.1.10/24", "10.20.1.5/24", "bridge", "vlan238",
             "10.20.1.2 – 10.20.1.4", "10.20.1.6 – 10.20.1.9", "Enlace",
             "data-ipam-host-link=\"800\"", "data-ipam-host-address=\"10.20.1.1\"",
-            "href=\"/incidentes?hostId=800\"", "id=\"host-dialog\"")
+            "href=\"/incidentes?hostId=800\"", "id=\"host-dialog\"",
+            "10.20.1.11 – 10.20.1.254 · Sem ocupação conhecida no IPAM")
             .doesNotContain("data-ipam-host-address=\"10.20.1.10\"");
         String reservedList = page(path + "&status=RESERVED&modo=individual");
         assertThat(reservedList).contains("data-total=\"1\"", "10.20.1.5/24").doesNotContain("10.20.1.10/24");
@@ -231,6 +375,11 @@ class IpamTests {
             """, 409);
         hosts.put(new ManagedHost("801", "sw-pop", "SW POP", List.of(), List.of(), "", "10.20.1.5",
             "", true, "161", 2, "", true, null, true, 0, 0, "", ""));
+        assertThat(page(path + "&status=CONFLICT")).doesNotContain("10.20.1.5/24");
+        jdbc.update("""
+            INSERT INTO ipam_discovered_address (host_id, interface_name, address, prefix_length)
+            VALUES ('801', 'ether1', '10.20.1.5', 24)
+            """);
         assertThat(page(path + "&status=CONFLICT")).contains("10.20.1.5/24", "SW POP", "Enlace");
         assertThat(jdbc.queryForObject("SELECT status FROM ipam_address WHERE address='10.20.1.5'", String.class))
             .isEqualTo("RESERVED");

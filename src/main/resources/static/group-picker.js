@@ -28,17 +28,23 @@
     const empty = document.createElement('p'); empty.textContent = labels.emptyText || 'Nenhum grupo encontrado.'; empty.setAttribute('role', 'status'); empty.hidden = true;
     panel.append(input, list, empty); wrapper.append(trigger, panel); select.hidden = true;
     const dialog = select.closest?.('dialog');
+    window.addEventListener('resize', positionPanel);
     if (dialog) {
       panel.popover = 'manual';
-      window.addEventListener('resize', positionPanel);
       document.addEventListener('scroll', event => {
         if (!panel.contains(event.target)) positionPanel();
       }, true);
       dialog.addEventListener('close', () => close());
     }
     function positionPanel() {
-      if (!dialog || panel.hidden) return;
+      if (panel.hidden) return;
       const field = trigger.getBoundingClientRect();
+      if (!field) return;
+      if (!dialog) {
+        const width = panel.getBoundingClientRect().width;
+        panel.style.left = Math.max(8 - field.left, Math.min(0, window.innerWidth - 8 - field.left - width)) + 'px';
+        return;
+      }
       const gap = 6;
       const below = window.innerHeight - field.bottom - gap;
       const above = field.top - gap;
@@ -102,10 +108,11 @@
         if (multiple) {
           const check = document.createElement('span'); check.className = 'group-picker-check'; check.setAttribute('aria-hidden', 'true');
           check.textContent = result.getAttribute('aria-selected') === 'true' ? '✓' : '';
-          result.append(check, document.createTextNode(option.value ? option.textContent : (query ? 'Selecionar resultados da busca' : 'Selecionar todos os grupos de hosts')));
+          result.append(check, document.createTextNode(option.value ? option.textContent : (query ? 'Selecionar resultados da busca' : (labels.allLabel || 'Selecionar todos os grupos de hosts'))));
         } else result.textContent = option.textContent; result.addEventListener('click', () => choose(index)); list.append(result);
       });
       empty.hidden = visible.length !== 0; highlight(-1);
+      if (!dialog) positionPanel();
     }
     function open() {
       if (select.disabled) return;

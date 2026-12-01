@@ -50,8 +50,12 @@ class BackupCapture {
             throw new IOException("Configure a autenticação de um fabricante compatível no host.");
         }
         String vendor = saved.manufacturer();
-        var credentials = connections.require(host, saved);
-        Integer sshPort = vendor.equals("Mimosa") ? null : hosts.terminalPorts(hostId).sshPort();
+        var credentials = vendor.equals("MikroTik") ? connections.requireSsh(host, saved) : connections.require(host, saved);
+        Integer sshPort = switch (vendor) {
+            case "Mimosa" -> null;
+            case "MikroTik" -> credentials.port();
+            default -> hosts.terminalPorts(hostId).sshPort();
+        };
         try {
             String transport = sshPort == null ? "HTTPS" : "SSH";
             int port = sshPort == null ? credentials.port() : sshPort;

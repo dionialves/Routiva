@@ -75,9 +75,9 @@
   --host-modal-bg:var(--equipment-modal-bg);
   --host-section-bg:var(--equipment-section-bg);
   --host-section-head:var(--equipment-section-head);
-  --host-control-bg:#0d1927;
-  --host-control-border:#52667a;
-  --host-section-border:#344b60;
+  --host-control-bg:var(--equipment-control-bg);
+  --host-control-border:var(--equipment-control-border);
+  --host-section-border:var(--equipment-section-border);
   --host-secondary:#a8bacb;
   width:min(900px, 95vw);
   max-width:95vw;
@@ -124,7 +124,7 @@
   height:40px; min-height:40px; box-sizing:border-box; border:1px solid var(--host-control-border); border-radius:6px;
   background:var(--host-control-bg); color:var(--text); padding:8px 12px; font:500 13px/1.4 var(--font-ui);
 }
-#host-dialog :is(input:not([type=checkbox]),select,textarea,.incident-picker summary,.incident-picker-panel input[type=search]):hover { border-color:#71869a; }
+#host-dialog :is(input:not([type=checkbox]),select,textarea,.incident-picker summary,.incident-picker-panel input[type=search]):hover { border-color:var(--equipment-control-hover-border); }
 #host-dialog :is(input:not([type=checkbox]),select,textarea,.incident-picker summary,.incident-picker-panel input[type=search]):focus-visible { outline:2px solid var(--focus); outline-offset:1px; border-color:var(--cyan); }
 #host-dialog #host-identification-title + .form-dialog-section-fields { padding:16px 20px; }
 #host-dialog .host-identification-grid { display:grid; grid-template-columns:minmax(0,.87fr) minmax(0,1fr) minmax(90px,.3fr); align-items:start; gap:24px; min-width:0; }

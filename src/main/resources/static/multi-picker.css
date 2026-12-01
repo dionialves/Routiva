@@ -17,6 +17,16 @@
 
 /* Searchable host group checklist on Availability. */
 .availability-page .group-picker-panel { padding:8px; background:#0b2030; border-color:#496371; box-shadow:0 8px 24px #0004; }
+.availability-page .group-picker-panel:not([popover]) {
+  box-sizing:border-box;
+  width:max-content;
+  min-width:min(100%, calc(100vw - 16px));
+  max-width:calc(100vw - 16px);
+}
+.availability-page .group-picker-panel:not([popover]) .group-picker-results button {
+  min-width:max-content;
+  white-space:nowrap;
+}
 .availability-page .group-picker-panel > input { height:40px; background:#223342; border-color:#496371; font-weight:600; }
 .availability-page .group-picker-panel > input:focus { outline:2px solid #00c5dc; outline-offset:3px; }
 .availability-page .group-picker-results { max-height:260px; margin-top:4px; scrollbar-color:#65717a #263644; scrollbar-width:thin; }

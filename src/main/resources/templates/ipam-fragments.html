@@ -25,16 +25,16 @@
 
 <th:block th:fragment="prefixListRows" th:with="subprefixes=${prefixDetailTab == true}">
   <colgroup>
-    <col class="ipam-prefix-cidr-col"><col><col>
+    <col class="ipam-prefix-cidr-col"><col class="ipam-prefix-purpose-col"><col class="ipam-prefix-status-col">
     <col class="ipam-prefix-count-col"><col class="ipam-prefix-usable-col">
-    <col class="ipam-prefix-meter-col"><col><col class="ipam-prefix-description-col">
+    <col class="ipam-prefix-meter-col"><col class="ipam-prefix-vlan-col"><col>
   </colgroup>
   <thead>
     <tr>
       <th scope="col" aria-sort="ascending">Prefixo</th>
       <th scope="col">Finalidade</th><th scope="col">Status</th>
-      <th scope="col">Subprefixos</th><th scope="col">IPs utilizáveis</th><th scope="col">Utilização</th>
-      <th scope="col">VLAN</th><th scope="col">Descrição</th>
+      <th scope="col" class="ipam-prefix-number">Subprefixos</th><th scope="col" class="ipam-prefix-number">IPs utilizáveis</th><th scope="col">Utilização</th>
+      <th scope="col" class="ipam-prefix-number">VLAN</th><th scope="col">Descrição</th>
     </tr>
   </thead>
   <tbody id="ipam-tree-rows">
@@ -53,13 +53,13 @@
       </td>
       <td><span class="ipam-prefix-badge ipam-prefix-purpose" th:text="${prefixPurposes[row.purpose] ?: '—'}"></span></td>
       <td><span th:replace="~{ipam-fragments :: prefixStatus(${status})}"></span></td>
-      <td class="ipam-prefix-count" th:text="${node.children}"></td>
-      <td class="ipam-prefix-usable" th:attr="data-sort-value=|IPs ${subprefixes ? node.usableCount : usage.total}|"
+      <td class="ipam-prefix-number" th:text="${node.children}"></td>
+      <td class="ipam-prefix-number ipam-prefix-usable" th:attr="data-sort-value=|IPs ${subprefixes ? node.usableCount : usage.total}|"
           th:text="${subprefixes ? node.usable : usage.usefulLabel()}"></td>
       <td th:attr="data-sort-value=${meter.available() ? #strings.replace(meter.percent().toPlainString(), '.', ',') : '—'}">
         <th:block th:replace="~{ipam-fragments :: utilization(${meter})}"></th:block>
       </td>
-      <td th:attr="data-sort-value=${linked?.vid ?: '—'}">
+      <td class="ipam-prefix-number" th:attr="data-sort-value=${linked?.vid ?: '—'}">
         <th:block th:replace="~{ipam-fragments :: prefixVlan(${linked}, false)}"></th:block>
       </td>
       <td><span class="ipam-address-description" th:title="${row.description}"
@@ -114,9 +114,9 @@
                  range=${row.first == row.last ? row.first : row.first + ' – ' + row.last}">
       <td>
         <th:block th:if="${freeGroup}">
-          <button th:if="${isAdmin}" type="button" class="ipam-free-range" data-ipam-edit="address"
+          <button th:if="${isAdmin}" type="button" class="ipam-free-range" data-ipam-add-address
                   th:title="|${range} · Sem ocupação conhecida no IPAM|"
-                  th:attr="data-address=${row.address},data-first=${row.first},data-last=${row.last}">
+                  th:attr="data-address=${row.address}">
             <span class="ipam-free-label"><strong th:text="${row.count == '1' ? '1 IP disponível' : row.count + ' IPs disponíveis'}"></strong><svg th:replace="~{shell :: icon('plus')}"></svg></span>
             <small th:text="${range}" th:title="${range}"></small>
           </button>
@@ -127,9 +127,10 @@
         </th:block>
         <th:block th:unless="${freeGroup}">
           <button th:if="${(isAdmin and row.editable) or (!free and !row.grouped)}" type="button"
-                  class="system-table-link ipam-address-link" data-ipam-edit="address" th:title="${row.address}"
-                  th:attr="data-id=${row.id == 0 ? null : row.id},data-address=${row.address},data-state=${row.editState},data-conflict=${row.state.name() == 'CONFLICT'},
-                  data-original=${free ? null : row.address},data-host-id=${row.hostId},data-interface-name=${row.interfaceName},
+                  class="system-table-link ipam-address-link" th:title="${row.address}"
+                  th:attr="data-ipam-edit=${free ? null : 'address'},data-ipam-add-address=${free ? 'true' : null},
+                  data-id=${row.id == 0 ? null : row.id},data-address=${row.address},data-state=${row.editState},data-conflict=${row.state.name() == 'CONFLICT'},
+                  data-original=${row.address},data-host-id=${row.hostId},data-interface-name=${row.interfaceName},
                   data-description=${row.description},data-origin=${row.origin},data-locked=${row.locked},
                   data-read-only=${!isAdmin or !row.editable}" th:text="${row.address}"></button>
           <span th:unless="${(isAdmin and row.editable) or (!free and !row.grouped)}"
@@ -139,9 +140,9 @@
       <td><span th:unless="${freeGroup}" th:class="|ipam-state-${row.state.name()}|" th:text="${row.state.label}"></span></td>
       <td><div th:unless="${freeGroup}" class="ipam-address-associations">
         <span th:if="${row.hosts.isEmpty()}">—</span>
-        <a th:each="host : ${row.hosts}" class="system-table-link ipam-host-link"
-           th:href="@{/incidentes(hostId=${host.hostId})}" th:attr="data-ipam-host-link=${host.hostId},data-ipam-host-address=${host.accessAddress}"
-           th:title="${host.hostName}" th:text="${host.hostName}"></a>
+        <th:block th:each="host : ${row.hosts}">
+          <a th:replace="~{ipam-fragments :: hostActionLink(${host.hostId}, ${host.hostName}, ${host.accessAddress})}"></a>
+        </th:block>
       </div></td>
       <td><div th:unless="${freeGroup}" class="ipam-address-associations">
         <span th:if="${row.hosts.isEmpty()}">—</span>
@@ -172,10 +173,11 @@
 <th:block th:fragment="vlanRows">
   <thead><tr><th scope="col">VLAN ID</th><th scope="col">Nome</th><th scope="col">Domínio L2</th><th scope="col">Finalidade</th><th scope="col">Status</th></tr></thead>
   <tbody id="ipam-rows">
-    <tr th:each="row : ${vlans}">
+    <tr th:each="row : ${vlans}" th:attr="data-purpose=${row.purpose}">
       <td><a class="system-table-link" th:href="@{/ipam/vlans/{id}(id=${row.id})}" th:text="${row.vid}"></a></td>
       <td th:text="${row.name}" th:title="${row.description}"></td><td th:text="${row.domain}"></td>
-      <td th:text="${purposeLabels[row.purpose]}"></td><td th:text="${statusLabels[row.status]}"></td>
+      <td><span class="ipam-prefix-badge ipam-prefix-purpose" th:text="${purposeLabels[row.purpose]}"></span></td>
+      <td><span th:replace="~{ipam-fragments :: prefixStatus(${row.status})}"></span></td>
     </tr>
   </tbody>
 </th:block>
@@ -197,59 +199,68 @@
   </tbody>
 </th:block>
 
+<div th:fragment="prefixFields" class="ipam-editor-grid">
+  <label>Prefixo *
+    <input id="ipam-cidr" name="cidr" placeholder="10.20.1.0/24" maxlength="49" required>
+  </label>
+  <label>Status *
+    <select id="ipam-prefix-status" name="status" required>
+      <option th:each="item : ${statuses}" th:value="${item.name()}" th:text="${item.name() == 'ACTIVE' ? 'Ativo' : item.label}"></option>
+    </select>
+  </label>
+  <div>
+    <label for="ipam-prefix-purpose">Finalidade</label>
+    <div class="ipam-purpose-control">
+      <select id="ipam-prefix-purpose" name="purpose">
+        <option value="">Selecionar finalidade</option>
+        <option th:each="item : ${prefixPurposes}" th:value="${item.key}" th:text="${item.value}"></option>
+      </select>
+      <button type="button" id="ipam-add-purpose" class="system-button system-button-icon-only" aria-label="Adicionar finalidade">
+        <svg th:replace="~{shell :: icon('plus')}"></svg>
+      </button>
+    </div>
+  </div>
+  <label>VLAN
+    <select id="ipam-prefix-vlan" name="vlanId">
+      <option value="">Selecionar VLAN</option>
+      <option th:each="item : ${vlans}" th:value="${item.id}" th:text="${item.vid + ' · ' + item.name + ' (' + item.domain + ')'}"></option>
+    </select>
+  </label>
+  <label class="ipam-editor-full-width">Descrição
+    <input id="ipam-editor-full-width" name="description" maxlength="1000" placeholder="Informe uma descrição para o prefixo (opcional)">
+  </label>
+</div>
+
 <th:block th:fragment="prefixParent">
   <output id="ipam-parent-state" for="ipam-cidr" aria-labelledby="ipam-parent-title">—</output>
   <p>Identificado automaticamente pela hierarquia CIDR.</p>
 </th:block>
 
+<div th:fragment="vlanFields" class="ipam-editor-grid">
+  <label>VLAN ID<input name="vid" type="number" min="1" max="4094" required></label>
+  <label>Domínio L2<input name="domain" maxlength="120" value="padrão" required></label>
+  <label>Nome<input name="name" maxlength="120" required></label>
+  <label>Finalidade<select name="purpose" required>
+    <option th:each="item : ${purposes}" th:value="${item.name()}" th:text="${item.label}"></option>
+  </select></label>
+  <label>Status<select name="status" required>
+    <option th:each="item : ${statuses}" th:value="${item.name()}" th:text="${item.label}"></option>
+  </select></label>
+  <label class="ipam-editor-full-width">Descrição
+    <textarea name="description" maxlength="1000" rows="3"></textarea>
+  </label>
+</div>
+
 <th:block th:fragment="editor">
   <form id="ipam-form" class="form-dialog-frame" th:attr="data-vlan-id=${vlan?.id},data-prefix-id=${detail?.prefix?.id}">
     <header th:replace="~{design-system :: modalHeader('ipam-dialog-title', 'IPAM', null, null, 'network', 'ipam-close', 'Fechar')}"></header>
     <div class="form-dialog-content ipam-fields">
-      <fieldset th:if="${view == 'vlans' or view == 'memberships'}" data-ipam-fields="vlan" hidden disabled>
-        <label>VLAN ID<input name="vid" type="number" min="1" max="4094" required></label>
-        <label>Domínio L2<input name="domain" maxlength="120" value="padrão" required></label>
-      </fieldset>
       <fieldset th:if="${isAdmin and (view == 'prefixes' or view == 'prefix')}" data-ipam-fields="prefix" class="ipam-prefix-fields" hidden disabled>
-        <label>Prefixo *
-          <input id="ipam-cidr" name="cidr" placeholder="10.20.1.0/24" maxlength="49" required>
-        </label>
-        <label>Status *
-          <select id="ipam-prefix-status" name="status" required>
-            <option th:each="item : ${statuses}" th:value="${item.name()}" th:text="${item.name() == 'ACTIVE' ? 'Ativo' : item.label}"></option>
-          </select>
-        </label>
-        <div>
-          <label for="ipam-prefix-purpose">Finalidade</label>
-          <div class="ipam-purpose-control">
-            <select id="ipam-prefix-purpose" name="purpose">
-              <option value="">Selecionar finalidade</option>
-              <option th:each="item : ${prefixPurposes}" th:value="${item.key}" th:text="${item.value}"></option>
-            </select>
-            <button type="button" id="ipam-add-purpose" class="system-button system-button-icon-only" aria-label="Adicionar finalidade">
-              <svg th:replace="~{shell :: icon('plus')}"></svg>
-            </button>
-          </div>
-        </div>
-        <label>VLAN
-          <select id="ipam-prefix-vlan" name="vlanId">
-            <option value="">Selecionar VLAN</option>
-            <option th:each="item : ${vlans}" th:value="${item.id}" th:text="${item.vid + ' · ' + item.name + ' (' + item.domain + ')'}"></option>
-          </select>
-        </label>
-        <label class="ipam-prefix-description">Descrição
-          <input id="ipam-prefix-description" name="description" maxlength="1000" placeholder="Informe uma descrição para o prefixo (opcional)">
-        </label>
-        <th:block th:replace="~{design-system :: formSection('ipam-parent-title', 'Prefixo superior', 'network', ~{ipam-fragments :: prefixParent})}"></th:block>
+        <section th:replace="~{design-system :: formSection('ipam-prefix-fields-title', 'Identificação', 'info', ~{ipam-fragments :: prefixFields})}"></section>
+        <section th:replace="~{design-system :: formSection('ipam-parent-title', 'Prefixo superior', 'network', ~{ipam-fragments :: prefixParent})}"></section>
       </fieldset>
-      <fieldset th:if="${view == 'vlans' or view == 'memberships'}" data-ipam-fields="vlan" hidden disabled>
-        <label>Nome<input name="name" maxlength="120" required></label>
-        <label>Finalidade<select name="purpose" required>
-          <option th:each="item : ${purposes}" th:value="${item.name()}" th:text="${item.label}"></option>
-        </select></label>
-        <label>Status<select name="status" required>
-          <option th:each="item : ${statuses}" th:value="${item.name()}" th:text="${item.label}"></option>
-        </select></label>
+      <fieldset th:if="${view == 'vlans' or view == 'memberships'}" data-ipam-fields="vlan" class="ipam-vlan-fields" hidden disabled>
+        <section th:replace="~{design-system :: formSection('ipam-vlan-fields-title', 'Identificação', 'info', ~{ipam-fragments :: vlanFields})}"></section>
       </fieldset>
       <fieldset th:if="${view == 'prefix'}" data-ipam-fields="address" class="ipam-address-fields" hidden disabled>
         <label>Endereço IP<input name="address" maxlength="49" required autocomplete="off"></label>
@@ -285,7 +296,7 @@
         <label>Modo<select name="mode"><option value="TAGGED">Tagged</option><option value="UNTAGGED">Untagged</option></select></label>
         <p id="ipam-interface-status" role="status"></p>
       </fieldset>
-      <fieldset th:if="${view == 'vlans' or view == 'memberships'}" data-ipam-fields="vlan membership" hidden disabled>
+      <fieldset th:if="${view == 'memberships'}" data-ipam-fields="membership" hidden disabled>
         <label>Descrição<textarea name="description" maxlength="1000" rows="3"></textarea></label>
       </fieldset>
       <p id="ipam-error" role="alert" hidden></p>
@@ -302,6 +313,113 @@
     <button id="ipam-cancel" type="button" class="system-button"><svg th:replace="~{shell :: icon('close')}"></svg>Cancelar</button>
     <button type="submit" class="system-button system-button-primary"><svg th:replace="~{shell :: icon('check')}"></svg>Salvar</button>
   </div>
+</div>
+<a th:fragment="hostActionLink(hostId, hostName, accessAddress)" class="system-table-link ipam-host-link"
+   th:href="@{/incidentes(hostId=${hostId})}" th:attr="data-ipam-host-link=${hostId},data-ipam-host-address=${accessAddress}"
+   th:title="${hostName}" th:text="${hostName}"></a>
+<div th:fragment="linkedFilter(id, label)" class="query-filter-field">
+  <span class="query-filter-label" th:id="|${id}-label|">
+    <svg th:replace="~{shell :: icon('network')}"></svg><span th:text="${label}"></span>
+  </span>
+  <div class="query-filter-segmented" role="radiogroup" th:id="${id}" th:attr="aria-labelledby=|${id}-label|">
+    <label><input type="radio" th:name="${id}" value="" checked><span>Todos</span></label>
+    <label><input type="radio" th:name="${id}" value="true"><span>Sim</span></label>
+    <label><input type="radio" th:name="${id}" value="false"><span>Não</span></label>
+  </div>
+</div>
+<th:block th:fragment="discoveryRows">
+  <thead><tr><th scope="col">IP Address</th><th scope="col">Host</th><th scope="col">Interface</th><th scope="col">VID</th>
+    <th scope="col">Prefixo</th><th scope="col" class="ipam-discovery-flag">VLAN</th>
+    <th scope="col" class="ipam-discovery-flag">Conflito</th><th scope="col" class="ipam-discovery-flag">Origem</th><th scope="col">Última atualização</th></tr></thead>
+  <tbody id="ipam-discovered-rows" th:fragment="discoveryBody">
+    <tr th:each="row : ${rows}" th:with="address=${row.address}"
+        th:attr="data-cidr=${address.cidr()},data-host-id=${address.hostId},
+                 data-prefix-linked=${row.prefix != null},data-vlan-linked=${row.vlanLinked()}">
+      <td><button type="button" class="system-table-link" data-ipam-address-record
+          th:attr="data-id=${address.manualId},data-cidr=${address.cidr()},data-host-id=${address.hostId},
+                   data-interface-name=${address.interfaceName},data-vid=${address.vlanVid}"
+          th:text="${address.cidr()}"></button></td>
+      <td th:with="host=${hostsById[address.hostId]}">
+        <th:block th:if="${host != null}">
+          <a th:replace="~{ipam-fragments :: hostActionLink(${host.id}, ${host.visibleName}, ${#strings.isEmpty(host.ip) ? host.dns : host.ip})}"></a>
+        </th:block>
+        <span th:unless="${host != null}" th:text="${address.hostId}"></span>
+      </td>
+      <td th:text="${address.interfaceName}"></td>
+      <td>
+        <a th:if="${row.vlan != null}" class="system-table-link"
+           th:href="@{/ipam/vlans/{id}(id=${row.vlan.id})}" th:title="${row.vlan.name}" th:text="${row.vlan.vid}"></a>
+        <span th:if="${row.vlan == null and row.manualVlans.isEmpty()}" th:text="${address.vlanVid ?: '—'}"></span>
+        <th:block th:each="vlan, stat : ${row.manualVlans}"><a class="system-table-link"
+            th:href="@{/ipam/vlans/{id}(id=${vlan.id})}" th:title="${vlan.name}" th:text="${vlan.vid}"></a><span th:unless="${stat.last}">, </span></th:block>
+      </td>
+      <td>
+        <a th:if="${row.prefix != null}" class="system-table-link"
+           th:href="@{/ipam/redes/{id}(id=${row.prefix.id})}" th:text="${row.prefix.cidr()}"></a>
+        <span th:unless="${row.prefix != null}" title="Prefixo não encontrado">—</span>
+      </td>
+      <td th:replace="~{ipam-fragments :: discoveryFlag(${row.vlanLinked()}, ${row.vlanLinked() ? 'VLAN: vinculada' : row.vlanStatus})}"></td>
+      <td class="ipam-discovery-flag" th:attr="data-ok=${!row.conflict},data-sort-value=${row.conflict ? 1 : 0}"
+          th:text="${row.conflict ? 'Sim' : 'Não'}"></td>
+      <td class="ipam-discovery-flag" th:with="manual=${address.manualId != null},label=${manual ? 'Manual' : 'Leitura automática'}"
+          th:attr="data-sort-value=${label}" th:title="${label}">
+        <span role="img" th:attr="aria-label=${label}">
+          <svg th:replace="~{shell :: icon(${manual ? 'edit' : 'refresh'})}"></svg>
+        </span>
+      </td>
+      <td th:attr="data-sort-value=${address.lastReadAt}" th:text="${row.readAt}"></td>
+    </tr>
+  </tbody>
+</th:block>
+<td th:fragment="discoveryFlag(ok, label)" class="ipam-discovery-flag"
+    th:attr="data-sort-value=${ok ? 1 : 0},data-ok=${ok}" th:title="${label}">
+  <span role="img" th:attr="aria-label=${label}">
+    <svg th:replace="~{shell :: icon(${ok ? 'check' : 'close'})}"></svg>
+  </span>
+</td>
+<th:block th:fragment="discoveryForm">
+  <form id="ipam-scan-form" class="form-dialog-frame" method="post" th:action="@{/api/ipam/interface-discovery}"
+        th:attr="data-include-url=@{/api/ipam/interface-discovery/include},data-rows-url=@{/ipam/ipaddresses/rows}">
+    <header th:replace="~{design-system :: modalHeader('ipam-scan-title', 'Escanear host', null, null, 'search', 'ipam-scan-close', 'Fechar')}"></header>
+    <div class="form-dialog-content ipam-address-dialog-content">
+      <section th:replace="~{design-system :: formSection('ipam-scan-equipment-title', 'Equipamento', 'server', ~{ipam-fragments :: discoveryHost})}"></section>
+      <p id="ipam-scan-error" role="alert" hidden></p>
+      <p id="ipam-scan-ipv6" role="status" hidden>A consulta IPv6 está indisponível. A prévia contém apenas endereços IPv4.</p>
+      <section id="ipam-scan-results" class="ipam-scan-results" aria-labelledby="ipam-scan-results-title" hidden>
+        <div th:replace="~{design-system :: tableHeading('ipam-scan-results-title', 'Interfaces encontradas', 'network', 'ipam-scan-rows')}"></div>
+        <div th:replace="~{design-system :: dataTable('Interfaces encontradas', ~{ipam-fragments :: scanRows})}"></div>
+      </section>
+    </div>
+    <footer th:replace="~{design-system :: modalFooter(~{ipam-fragments :: discoveryActions})}"></footer>
+  </form>
+</th:block>
+<th:block th:fragment="discoveryHost">
+  <div class="ipam-fields" th:if="${!scanHosts.isEmpty()}">
+    <label id="ipam-scan-host-label" for="ipam-scan-host">Host MikroTik</label>
+    <div><select id="ipam-scan-host" name="hostId">
+      <option value="">Selecione um equipamento</option>
+      <option th:each="host : ${scanHosts}" th:value="${host.id}" th:text="${host.visibleName}"></option>
+    </select></div>
+  </div>
+  <p th:if="${scanHosts.isEmpty()}">Nenhum host MikroTik com autenticação cadastrada.</p>
+</th:block>
+<th:block th:fragment="scanRows">
+  <thead><tr>
+    <th scope="col" data-sort-disabled><input id="ipam-scan-all" type="checkbox" aria-label="Selecionar todos os endereços"></th>
+    <th scope="col">IP Address</th>
+    <th scope="col">Interface</th>
+    <th scope="col">VID</th>
+  </tr></thead>
+  <tbody id="ipam-scan-rows"></tbody>
+</th:block>
+<div th:fragment="discoveryActions" class="ipam-actions">
+  <button id="ipam-scan-cancel" type="button" class="system-button"><svg th:replace="~{shell :: icon('close')}"></svg>Cancelar</button>
+  <button id="ipam-scan-submit" type="submit" class="system-button" disabled>
+    <svg th:replace="~{shell :: icon('search')}"></svg><span>Escanear</span>
+  </button>
+  <button id="ipam-scan-include" type="button" class="system-button system-button-primary" disabled>
+    <svg th:replace="~{shell :: icon('plus')}"></svg><span>Incluir</span>
+  </button>
 </div>
 </body>
 </html>

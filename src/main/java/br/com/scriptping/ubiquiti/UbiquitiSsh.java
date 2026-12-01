@@ -83,6 +83,25 @@ public class UbiquitiSsh {
         public String exportRouterOs(int timeoutSeconds) throws Exception {
             return readCommand("/export", timeoutSeconds);
         }
+        public String routerOsAddresses(boolean ipv6) throws Exception {
+            return readCommand(":put \"IPAM-BEGIN\"; "
+                + routerOsAddressRows(ipv6 ? "/ipv6 address" : "/ip address")
+                + ":put \"IPAM-END\";", 20);
+        }
+
+        private static String routerOsAddressRows(String menu) {
+            return ":foreach entry in=[" + menu + " print as-value] do={"
+                + ":if ((($entry->\"disabled\") != true) && (($entry->\"invalid\") != true)) do={"
+                + ":put (($entry->\"address\") . \"\\t\" . ($entry->\"interface\")); }; }; ";
+        }
+
+        public String routerOsVlans() throws Exception {
+            return readCommand(":put \"IPAM-BEGIN\"; "
+                + ":foreach entry in=[/interface vlan print as-value] do={"
+                + ":put (($entry->\"name\") . \"\\t\" . ($entry->\"vlan-id\")); }; "
+                + ":put \"IPAM-END\";", 20);
+        }
+
         public String backupAirOs(int timeoutSeconds) throws Exception {
             return readCommand("cat /tmp/system.cfg", timeoutSeconds);
         }

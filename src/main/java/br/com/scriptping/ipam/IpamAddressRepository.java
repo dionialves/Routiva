@@ -17,12 +17,75 @@ class IpamAddressRepository {
     }
 
     List<Entry> entries(IpPrefix network) {
-        String query = postgres
-            ? "SELECT id, host(address), status, host_id, interface_name, description FROM ipam_address WHERE address <<= CAST(? AS inet)"
-            : "SELECT id, address, status, host_id, interface_name, description FROM ipam_address";
+        String addressColumn = postgres ? "host(address)" : "address";
+        String query = "SELECT id, " + addressColumn + ", status, host_id, interface_name, description FROM ipam_address";
+        if (postgres && network != null) query += " WHERE address <<= CAST(? AS inet)";
         return jdbc.query(query, (rs, row) -> new Entry(rs.getLong(1), rs.getString(2), rs.getString(3),
             rs.getString(4), rs.getString(5), rs.getString(6)),
-            postgres ? new Object[]{network.canonical()} : new Object[0]);
+            postgres && network != null ? new Object[]{network.canonical()} : new Object[0]);
+    }
+
+    record Discovered(String hostId, String interfaceName, String address, int prefixLength, Integer vlanVid, Long lastReadAt, Long manualId) {
+        public String cidr() { return address + "/" + prefixLength; }
+    }
+
+    List<Discovered> discovered() {
+        return jdbc.query("""
+            SELECT host_id, interface_name, address, prefix_length, vlan_vid, last_read_at, CAST(NULL AS BIGINT) AS manual_id
+            FROM ipam_discovered_address automatic
+            WHERE NOT EXISTS (
+                SELECT 1 FROM ipam_manual_interface_address manual
+                WHERE manual.host_id = automatic.host_id AND manual.interface_name = automatic.interface_name
+                    AND manual.address = automatic.address
+            )
+            UNION ALL
+            SELECT host_id, interface_name, address, prefix_length, vlan_vid, updated_at, id
+            FROM ipam_manual_interface_address
+            ORDER BY host_id, interface_name, address, prefix_length
+            """, (rs, row) -> new Discovered(rs.getString(1), rs.getString(2), rs.getString(3), rs.getInt(4),
+                rs.getObject(5, Integer.class), rs.getObject(6, Long.class), rs.getObject(7, Long.class)));
+    }
+
+    boolean saveManual(Discovered entry) {
+        Object[] fields = {entry.hostId(), entry.interfaceName(), entry.address(), entry.prefixLength(),
+            entry.vlanVid(), entry.lastReadAt()};
+        if (entry.manualId() == null) {
+            return jdbc.update("""
+                INSERT INTO ipam_manual_interface_address (host_id, interface_name, address, prefix_length, vlan_vid, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """, fields) == 1;
+        }
+        return jdbc.update("""
+            UPDATE ipam_manual_interface_address
+            SET host_id=?, interface_name=?, address=?, prefix_length=?, vlan_vid=?, updated_at=? WHERE id=?
+            """, entry.hostId(), entry.interfaceName(), entry.address(), entry.prefixLength(), entry.vlanVid(),
+            entry.lastReadAt(), entry.manualId()) == 1;
+    }
+
+    int includeDiscovered(String hostId, List<Discovered> rows) {
+        if (jdbc.queryForList("SELECT host_id FROM app_host WHERE host_id=? FOR UPDATE", String.class, hostId).isEmpty()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.NOT_FOUND, "Host não encontrado.");
+        }
+        long readAt = System.currentTimeMillis();
+        int inserted = 0;
+        for (var row : rows) {
+            inserted += jdbc.update("""
+                INSERT INTO ipam_discovered_address (host_id, interface_name, address, prefix_length, vlan_vid, last_read_at)
+                SELECT ?, ?, ?, ?, ?, ?
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM ipam_discovered_address WHERE host_id=? AND interface_name=? AND address=?
+                    UNION ALL
+                    SELECT 1 FROM ipam_manual_interface_address WHERE host_id=? AND interface_name=? AND address=?
+                )
+                """, hostId, row.interfaceName(), row.address(), row.prefixLength(), row.vlanVid(), readAt,
+                hostId, row.interfaceName(), row.address(), hostId, row.interfaceName(), row.address());
+        }
+        return inserted;
+    }
+
+    boolean deleteManual(long id) {
+        return jdbc.update("DELETE FROM ipam_manual_interface_address WHERE id=?", id) == 1;
     }
 
     boolean lockPrefix(long id) {
