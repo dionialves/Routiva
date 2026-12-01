@@ -33,10 +33,43 @@ class IpamTests {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired HostRepository hosts;
+    @Autowired br.com.scriptping.scheduling.TaskCatalog tasks;
     @MockitoBean MapZabbixReadings interfaces;
     @MockitoBean br.com.scriptping.ubiquiti.UbiquitiSsh ssh;
     @MockitoBean br.com.scriptping.mimosa.MimosaHttps mimosa;
     @Autowired br.com.scriptping.hosts.HostSecrets secrets;
+
+    @Test
+    void scheduledDiscoveryImportsEquipmentVlansAndUsesZabbixForUnverifiedCredentials() throws Exception {
+        for (int index = 1; index <= 3; index++) {
+            String id = "90" + index;
+            hosts.put(new ManagedHost(id, id, id, List.of(), List.of(), null,
+                index == 1 ? "" : "192.0.2." + index, "", true, "161", 2, "", true, null, true, 0, 0, "", ""));
+        }
+        jdbc.update("""
+            INSERT INTO host_authentication (host_id, manufacturer, api_login, api_password, api_port,
+                enabled, connection_status, verified_ip)
+            VALUES ('902', 'Digistar', 'teste', ?, 443, TRUE, 'PENDING', NULL),
+                   ('903', 'Digistar', 'teste', ?, 443, TRUE, 'ACTIVE', '192.0.2.3')
+            """, secrets.encrypt("senha"), secrets.encrypt("senha"));
+        var link = org.mockito.Mockito.mock(br.com.scriptping.ubiquiti.UbiquitiSsh.Link.class);
+        when(ssh.connect("192.0.2.3", new br.com.scriptping.equipment.EquipmentProvider.Connection("teste", "senha", 22)))
+            .thenReturn(link);
+        when(link.digistarAddresses()).thenReturn("""
+            Address           VLAN   MAC                Type
+            198.51.100.3/24   632    40:bf:17:19:09:33  in-band
+            """);
+
+        var task = tasks.require("ipam-host-discovery");
+        assertThat(task.execute(Map.of()).partial()).isTrue();
+        assertThat(jdbc.queryForObject("SELECT interface_name FROM ipam_discovered_address WHERE host_id='902'", String.class))
+            .isEqualTo("Interface Zabbix");
+        assertThat(jdbc.queryForObject("SELECT vlan_vid FROM ipam_discovered_address WHERE host_id='903'", Integer.class))
+            .isEqualTo(632);
+        org.mockito.Mockito.verify(ssh).connect("192.0.2.3",
+            new br.com.scriptping.equipment.EquipmentProvider.Connection("teste", "senha", 22));
+        org.mockito.Mockito.verifyNoMoreInteractions(ssh);
+    }
 
     @Test
     @WithMockUser(roles = "ADMIN")

@@ -398,6 +398,7 @@ tr[data-purpose="MANAGEMENT"] .ipam-prefix-purpose { color: #c4a5f4; }
 .ipam-discovery-results .system-table-heading > svg { display: none; }
 .ipam-discovery-results thead :is(th:nth-child(5), .ipam-discovery-flag) { width: 8%; }
 .ipam-discovery-select { width: 1%; }
+.ipam-discovery-interface { min-width: 105px; }
 .ipam-discovery-footer {
   display: flex;
   flex-wrap: wrap;

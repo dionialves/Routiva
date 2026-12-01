@@ -5,6 +5,13 @@
   let rows = [...body.rows];
   const search = document.getElementById('ipam-discovery-search');
   const hosts = document.getElementById('ipam-discovery-hosts');
+  window.setupGroupPicker(hosts, 'ipam-discovery-host-label', 'Pesquisar host', {
+    listLabel: 'Hosts',
+    allLabel: 'Selecionar todos os hosts',
+    emptyText: 'Nenhum host encontrado.',
+  });
+  document.getElementById('ipam-discovery-host-placeholder').remove();
+
   const prefix = document.getElementById('ipam-filter-linked-prefix');
   const vlan = document.getElementById('ipam-filter-linked-vlan');
   const selectPage = document.getElementById('ipam-discovered-all');
@@ -34,12 +41,6 @@
     childList: true, subtree: true, attributeFilter: ['data-pagination-off-page'],
   });
   syncBulkSelection();
-
-  window.setupGroupPicker(hosts, 'ipam-discovery-host-label', 'Pesquisar host', {
-    listLabel: 'Hosts',
-    allLabel: 'Selecionar todos os hosts',
-    emptyText: 'Nenhum host encontrado.',
-  });
 
   function filterAddresses() {
     for (const choice of body.querySelectorAll(`${selector}:checked`)) choice.checked = false;

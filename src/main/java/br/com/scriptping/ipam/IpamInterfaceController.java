@@ -71,6 +71,7 @@ class IpamInterfaceController {
 
     @GetMapping("/ipam/ipaddresses/rows")
     String addressRows(Model model) {
+        model.addAttribute("discoveryPageSize", 50);
         if (!model.containsAttribute("hostsById")) {
             model.addAttribute("hostsById", hosts.all().stream().collect(Collectors.toMap(ManagedHost::id, host -> host)));
         }

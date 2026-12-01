@@ -347,12 +347,13 @@
 <th:block th:fragment="discoveryRows">
   <thead><tr><th scope="col" class="ipam-discovery-select" data-sort-disabled>
       <input id="ipam-discovered-all" type="checkbox" aria-label="Selecionar todos os endereços da página" disabled>
-    </th><th scope="col">IP Address</th><th scope="col">Host</th><th scope="col">Interface</th><th scope="col">VID</th>
+    </th><th scope="col">IP Address</th><th scope="col">Host</th><th scope="col" class="ipam-discovery-interface">Interface</th><th scope="col">VID</th>
     <th scope="col">Prefixo</th><th scope="col" class="ipam-discovery-flag">VLAN</th>
     <th scope="col" class="ipam-discovery-flag">Conflito</th><th scope="col" class="ipam-discovery-flag">Origem</th><th scope="col">Última atualização</th></tr></thead>
   <tbody id="ipam-discovered-rows" th:fragment="discoveryBody">
-    <tr th:each="row : ${rows}" th:with="address=${row.address}"
-        th:attr="data-cidr=${address.cidr()},data-host-id=${address.hostId},
+    <tr th:each="row, stat : ${rows}" th:with="address=${row.address}"
+        th:attr="data-pagination-off-page=${stat.index >= discoveryPageSize ? 'true' : null},
+                 data-cidr=${address.cidr()},data-host-id=${address.hostId},
                  data-prefix-linked=${row.prefix != null},data-vlan-linked=${row.vlanLinked()}">
       <td class="ipam-discovery-select"><input type="checkbox" data-ipam-discovered-select
           th:attr="aria-label=|${'Selecionar ' + address.cidr() + ' em ' + address.interfaceName}|"></td>

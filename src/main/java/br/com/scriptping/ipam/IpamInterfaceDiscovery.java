@@ -72,6 +72,14 @@ class IpamInterfaceDiscovery {
     }
 
     Result scan(String hostId) {
+        return scan(hostId, false);
+    }
+
+    Result scanScheduled(String hostId) {
+        return scan(hostId, true);
+    }
+
+    private Result scan(String hostId, boolean fallbackOnAuthFailure) {
         LOG.info("Descoberta de interfaces solicitada para o host {}", hostId);
         var saved = hosts.credentials(hostId);
         if (!scanning.add(hostId)) {
@@ -90,7 +98,11 @@ class IpamInterfaceDiscovery {
             Connection credentials;
             try {
                 credentials = routerOs ? connections.requireSsh(target, saved) : connections.require(target, saved);
+            } catch (ResponseStatusException ex) {
+                if (fallbackOnAuthFailure && ex.getStatusCode().equals(HttpStatus.CONFLICT)) return zabbixAddress(hostId);
+                throw ex;
             } catch (IllegalStateException ex) {
+                if (fallbackOnAuthFailure) return zabbixAddress(hostId);
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Não foi possível ler a senha cadastrada. Confira a chave de proteção do app ou informe a senha novamente no host.", ex);
             }
@@ -107,6 +119,11 @@ class IpamInterfaceDiscovery {
             } catch (ResponseStatusException ex) {
                 throw ex;
             } catch (Exception ex) {
+                if (fallbackOnAuthFailure && (ex instanceof MimosaHttps.AuthenticationRejected
+                    || ex instanceof com.jcraft.jsch.JSchException && ex.getMessage() != null
+                        && ex.getMessage().startsWith("Auth fail for methods '"))) {
+                    return zabbixAddress(hostId);
+                }
                 if (routerOs) {
                     throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                         "Falha ao ler os endereços ou VLANs via SSH na porta " + credentials.port()
