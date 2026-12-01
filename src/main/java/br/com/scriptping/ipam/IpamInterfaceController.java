@@ -213,8 +213,8 @@ class IpamInterfaceController {
     }
 
     private static final String PENDING_SCAN = IpamInterfaceController.class.getName() + ".pending";
-    private record PendingScan(String token, String hostId, Instant expires, List<IpamAddressRepository.Discovered> rows,
-                               boolean vlanRead, boolean cleanupOnly) {}
+    private record PendingScan(String token, String hostId, Instant expires, IpamInterfaceDiscovery.Result result,
+                               boolean cleanupOnly) {}
     record ScanRow(String cidr, String interfaceName, Integer vid) {}
     record ScanPreview(String token, List<ScanRow> rows, boolean ipv6Read, boolean zabbixFallback, boolean vlanRead,
                        boolean cleanupOnly) {}
@@ -254,9 +254,9 @@ class IpamInterfaceController {
         try {
             var result = discovery.scan(hostId);
             String token = UUID.randomUUID().toString();
-            boolean cleanupOnly = result.rows().isEmpty() && discovery.hasExcludedRecords(hostId);
+            boolean cleanupOnly = result.rows().isEmpty() && discovery.hasRemovableRecords(hostId, result);
             session.setAttribute(PENDING_SCAN, new PendingScan(token, hostId, Instant.now().plusSeconds(600),
-                result.rows(), result.vlanRead(), cleanupOnly));
+                result, cleanupOnly));
             return ResponseEntity.ok(new ScanPreview(token, result.rows().stream()
                 .map(row -> new ScanRow(row.cidr(), row.interfaceName(), row.vlanVid())).toList(),
                 result.ipv6Read(), result.zabbixFallback(), result.vlanRead(), cleanupOnly));
@@ -276,12 +276,12 @@ class IpamInterfaceController {
             return ResponseEntity.status(409).body("O escaneamento expirou ou foi substituído. Escaneie o host novamente.");
         }
         if (inclusion.selected() == null || (inclusion.selected().isEmpty() && !scan.cleanupOnly()) || inclusion.selected().stream()
-            .anyMatch(index -> index == null || index < 0 || index >= scan.rows().size())) {
+            .anyMatch(index -> index == null || index < 0 || index >= scan.result().rows().size())) {
             return ResponseEntity.badRequest().body("Selecione pelo menos um endereço válido do escaneamento.");
         }
         try {
-            var selected = inclusion.selected().stream().distinct().sorted().map(scan.rows()::get).toList();
-            return ResponseEntity.ok(discovery.include(scan.hostId(), selected, scan.vlanRead()));
+            var selected = inclusion.selected().stream().distinct().sorted().map(scan.result().rows()::get).toList();
+            return ResponseEntity.ok(discovery.include(scan.hostId(), selected, scan.result()));
         } catch (ResponseStatusException ex) {
             return ResponseEntity.status(ex.getStatusCode()).body(ex.getReason());
         } catch (RuntimeException ex) {

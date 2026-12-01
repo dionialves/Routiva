@@ -1,5 +1,6 @@
 package br.com.scriptping.ipam;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -62,28 +63,41 @@ class IpamAddressRepository {
             entry.lastReadAt(), entry.manualId()) == 1;
     }
 
-    List<String> discoveredInterfaces(String hostId) {
-        return jdbc.queryForList("""
-            SELECT DISTINCT interface_name FROM ipam_discovered_address WHERE host_id=?
-            """, String.class, hostId);
+    private static final String INVENTORY_SCOPE = """
+        AND (last_read_at IS NULL OR last_read_at <= ?) AND (? OR address NOT LIKE '%:%')
+        """;
+
+    List<String> removableInterfaces(String hostId, IpamInterfaceDiscovery.Result result,
+                                     IpamDiscoveryRules.Configuration configuration) {
+        var names = new LinkedHashSet<String>();
+        if (!configuration.rules().isEmpty()) {
+            jdbc.queryForList("SELECT DISTINCT interface_name FROM ipam_discovered_address WHERE host_id=?",
+                String.class, hostId).stream().filter(configuration::excludes).forEach(names::add);
+        }
+        if (result.inventoryReadAt() != null) {
+            jdbc.queryForList("SELECT DISTINCT interface_name FROM ipam_discovered_address WHERE host_id=? "
+                + INVENTORY_SCOPE, String.class, hostId, result.inventoryReadAt(), result.ipv6Read())
+                .stream().filter(name -> !result.observedInterfaces().contains(name)).forEach(names::add);
+        }
+        return List.copyOf(names);
     }
 
     record DiscoveryImport(int inserted, int removed) {}
 
-    DiscoveryImport includeDiscovered(String hostId, List<Discovered> rows, boolean vlanRead,
+    DiscoveryImport includeDiscovered(String hostId, List<Discovered> rows, IpamInterfaceDiscovery.Result result,
                                       IpamDiscoveryRules.Configuration configuration) {
         if (jdbc.queryForList("SELECT host_id FROM app_host WHERE host_id=? FOR UPDATE", String.class, hostId).isEmpty()) {
             throw new org.springframework.web.server.ResponseStatusException(
                 org.springframework.http.HttpStatus.NOT_FOUND, "Host não encontrado.");
         }
         int removed = 0;
-        if (!configuration.rules().isEmpty()) {
-            for (String name : discoveredInterfaces(hostId)) {
-                if (configuration.excludes(name)) {
-                    removed += jdbc.update("""
-                        DELETE FROM ipam_discovered_address WHERE host_id=? AND interface_name=?
-                        """, hostId, name);
-                }
+        String deleteInterface = "DELETE FROM ipam_discovered_address WHERE host_id=? AND interface_name=? ";
+        for (String name : removableInterfaces(hostId, result, configuration)) {
+            if (configuration.excludes(name)) {
+                removed += jdbc.update(deleteInterface, hostId, name);
+            } else {
+                removed += jdbc.update(deleteInterface + INVENTORY_SCOPE, hostId, name,
+                    result.inventoryReadAt(), result.ipv6Read());
             }
         }
         long readAt = System.currentTimeMillis();
@@ -93,7 +107,7 @@ class IpamAddressRepository {
             int refreshed = jdbc.update("""
                 UPDATE ipam_discovered_address SET last_read_at=?, vlan_vid=CASE WHEN ? THEN ? ELSE vlan_vid END
                 WHERE host_id=? AND interface_name=? AND address=?
-                """, readAt, vlanRead, row.vlanVid(), hostId, row.interfaceName(), row.address());
+                """, readAt, result.vlanRead(), row.vlanVid(), hostId, row.interfaceName(), row.address());
             if (refreshed > 0) continue;
             inserted += jdbc.update("""
                 INSERT INTO ipam_discovered_address (host_id, interface_name, address, prefix_length, vlan_vid, last_read_at)

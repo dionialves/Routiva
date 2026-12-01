@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -59,7 +60,12 @@ class IpamInterfaceDiscovery {
         this.discoveryRules = discoveryRules;
     }
 
-    record Result(List<IpamAddressRepository.Discovered> rows, boolean ipv6Read, boolean zabbixFallback, boolean vlanRead) {
+    record Result(List<IpamAddressRepository.Discovered> rows, boolean ipv6Read, boolean zabbixFallback, boolean vlanRead,
+                  Long inventoryReadAt, Set<String> observedInterfaces) {
+        Result(List<IpamAddressRepository.Discovered> rows, boolean ipv6Read, boolean zabbixFallback, boolean vlanRead) {
+            this(rows, ipv6Read, zabbixFallback, vlanRead, null, Set.of());
+        }
+
         Result(List<IpamAddressRepository.Discovered> rows, boolean ipv6Read, boolean zabbixFallback) {
             this(rows, ipv6Read, zabbixFallback, true);
         }
@@ -111,6 +117,7 @@ class IpamInterfaceDiscovery {
             }
             String protocol = "Mimosa".equals(manufacturer) ? "HTTPS" : "SSH";
             LOG.info("Descoberta IPAM do host {} ({}): conectando via {} na porta {}", hostId, manufacturer, protocol, credentials.port());
+            long startedAt = System.currentTimeMillis();
             Result result;
             try {
                 result = "Mimosa".equals(manufacturer) ? readMimosa(target, credentials) : readSsh(target, manufacturer, credentials);
@@ -145,7 +152,10 @@ class IpamInterfaceDiscovery {
                     "Falha ao ler endereços ou VLANs de " + manufacturer + " via " + protocol + " na porta "
                         + credentials.port() + ". Verifique a conexão, as credenciais e as permissões de consulta.");
             }
-            return applyRules(result);
+            var observedInterfaces = result.rows().stream().map(IpamAddressRepository.Discovered::interfaceName)
+                .collect(Collectors.toUnmodifiableSet());
+            return applyRules(new Result(result.rows(), result.ipv6Read(), false, result.vlanRead(),
+                "Mimosa".equals(manufacturer) ? null : startedAt, observedInterfaces));
         } finally {
             scanning.remove(hostId);
         }
@@ -157,7 +167,8 @@ class IpamInterfaceDiscovery {
         var rows = result.rows().stream()
             .filter(row -> !configuration.excludes(row.interfaceName()))
             .toList();
-        return new Result(rows, result.ipv6Read(), result.zabbixFallback(), result.vlanRead());
+        return new Result(rows, result.ipv6Read(), result.zabbixFallback(), result.vlanRead(),
+            result.inventoryReadAt(), result.observedInterfaces());
     }
 
     private Result zabbixAddress(String hostId) {
@@ -175,15 +186,13 @@ class IpamInterfaceDiscovery {
         return new Result(List.of(row), false, true);
     }
 
-    boolean hasExcludedRecords(String hostId) {
-        var configuration = discoveryRules.configuration();
-        return !configuration.rules().isEmpty()
-            && addresses.discoveredInterfaces(hostId).stream().anyMatch(configuration::excludes);
+    boolean hasRemovableRecords(String hostId, Result result) {
+        return !addresses.removableInterfaces(hostId, result, discoveryRules.configuration()).isEmpty();
     }
 
-    IpamAddressRepository.DiscoveryImport include(String hostId, List<IpamAddressRepository.Discovered> rows, boolean vlanRead) {
+    IpamAddressRepository.DiscoveryImport include(String hostId, List<IpamAddressRepository.Discovered> rows, Result result) {
         return transactions.execute(status ->
-            addresses.includeDiscovered(hostId, rows, vlanRead, discoveryRules.configuration()));
+            addresses.includeDiscovered(hostId, rows, result, discoveryRules.configuration()));
     }
 
     private Result readSsh(Host host, String manufacturer, Connection credentials) throws Exception {

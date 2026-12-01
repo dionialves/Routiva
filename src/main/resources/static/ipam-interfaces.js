@@ -462,7 +462,7 @@
       return;
     }
     if (result.removed > 0) {
-      window.notify(`${result.inserted} IPs incluídos e ${result.removed} removidos pelas regras de exclusão.`);
+      window.notify(`${result.inserted} IPs incluídos e ${result.removed} removidos do IPAM.`);
       return;
     }
     window.notify(result.inserted === 0 ? 'Nenhum endereço novo incluído. A tabela foi atualizada.'

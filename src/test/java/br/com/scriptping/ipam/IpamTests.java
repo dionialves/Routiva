@@ -299,7 +299,7 @@ class IpamTests {
         mvc.perform(deleteScanned).andExpect(status().isNotFound());
         assertThat(jdbc.queryForList("""
             SELECT interface_name FROM ipam_discovered_address WHERE address='10.20.8.10'
-            """, String.class)).containsExactly("outra interface");
+            """, String.class)).isEmpty();
         mvc.perform(manualForm).andExpect(status().isNoContent());
         long bulkManualId = jdbc.queryForObject(
             "SELECT id FROM ipam_manual_interface_address WHERE address='10.20.8.12'", Long.class);
@@ -310,7 +310,7 @@ class IpamTests {
                     """.formatted(bulkManualId)))
             .andExpect(status().isNoContent());
         assertThat(page("/ipam/ipaddresses/rows"))
-            .contains("10.20.8.10/24").doesNotContain("10.20.8.11/24", "10.20.8.12/24");
+            .doesNotContain("10.20.8.10/24", "10.20.8.11/24", "10.20.8.12/24");
         org.assertj.core.api.Assertions.assertThatIllegalArgumentException().isThrownBy(() ->
             IpamInterfaceDiscovery.parse("321", "IPAM-BEGIN\n10.20.8.10/24\tGerência POP", Map.of()));
     }
@@ -401,6 +401,20 @@ class IpamTests {
         tasks.require("ipam-host-discovery").execute(Map.of());
         assertThat(jdbc.queryForList("SELECT interface_name FROM ipam_discovered_address WHERE host_id='321'", String.class))
             .containsExactlyInAnyOrder("bridge", "<pppoe-cliente>");
+
+        // A row unchecked in the manual preview still proves its interface was found.
+        var partialSession = new MockHttpSession();
+        include(partialSession, preview(partialSession, 2, true), "0", 0);
+        assertThat(jdbc.queryForList("SELECT interface_name FROM ipam_discovered_address WHERE host_id='321'", String.class))
+            .containsExactlyInAnyOrder("bridge", "<pppoe-cliente>");
+
+        // A completed, empty equipment scan removes the remaining automatic records.
+        when(link.routerOsAddresses(false)).thenReturn("IPAM-BEGIN\nIPAM-END\n");
+        tasks.require("ipam-host-discovery").execute(Map.of());
+        assertThat(jdbc.queryForList("SELECT interface_name FROM ipam_discovered_address WHERE host_id='321'", String.class))
+            .isEmpty();
+        assertThat(jdbc.queryForList("SELECT interface_name FROM ipam_manual_interface_address WHERE host_id='321'", String.class))
+            .containsExactly("<pppoe-manual>");
     }
 
     private String preview(MockHttpSession session, int rows, boolean ipv6Read) throws Exception {
