@@ -355,6 +355,7 @@ class IpamTests {
         mvc.perform(get(rules))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.rules.length()").value(1))
+            .andExpect(jsonPath("$.rules[0].field").value("INTERFACE"))
             .andExpect(jsonPath("$.rules[0].value").value("<pppoe-*"));
 
         preview(new MockHttpSession(), 1, true);
@@ -407,6 +408,35 @@ class IpamTests {
         include(partialSession, preview(partialSession, 2, true), "0", 0);
         assertThat(jdbc.queryForList("SELECT interface_name FROM ipam_discovered_address WHERE host_id='321'", String.class))
             .containsExactlyInAnyOrder("bridge", "<pppoe-cliente>");
+
+        when(link.routerOsAddresses(false)).thenReturn("""
+            IPAM-BEGIN
+            10.20.8.10/24\tbridge
+            10.20.8.13/24\tbridge
+            10.20.8.11/24\t<pppoe-cliente>
+            IPAM-END
+            """);
+        tasks.require("ipam-host-discovery").execute(Map.of());
+        String ipRule = """
+            {"revision":%d,"rules":[{"field":"IP_ADDRESS","operator":"EQUALS","value":"%s"}]}
+            """;
+        mvc.perform(put(rules).with(csrf()).contentType("application/json")
+                .content(ipRule.formatted(revision + 2, "10.20.8.10")))
+            .andExpect(status().isBadRequest());
+        mvc.perform(put(rules).with(csrf()).contentType("application/json")
+                .content(ipRule.formatted(revision + 2, "10.20.8.10/24")))
+            .andExpect(status().isNoContent());
+        var ipSession = new MockHttpSession();
+        include(ipSession, preview(ipSession, 2, true), "0,1", 0);
+        assertThat(jdbc.queryForList("SELECT address FROM ipam_discovered_address WHERE host_id='321'", String.class))
+            .containsExactlyInAnyOrder("10.20.8.11", "10.20.8.13");
+
+        mvc.perform(put(rules).with(csrf()).contentType("application/json")
+                .content(ipRule.formatted(revision + 3, "10.20.8.13/24")))
+            .andExpect(status().isNoContent());
+        tasks.require("ipam-host-discovery").execute(Map.of());
+        assertThat(jdbc.queryForList("SELECT address FROM ipam_discovered_address WHERE host_id='321'", String.class))
+            .containsExactlyInAnyOrder("10.20.8.10", "10.20.8.11");
 
         // A completed, empty equipment scan removes the remaining automatic records.
         when(link.routerOsAddresses(false)).thenReturn("IPAM-BEGIN\nIPAM-END\n");

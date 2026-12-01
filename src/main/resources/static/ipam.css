@@ -581,7 +581,7 @@ tr[data-purpose="MANAGEMENT"] .ipam-prefix-purpose { color: #c4a5f4; }
 #ipam-scan-config p { margin: 0; }
 
 .ipam-fields .ipam-rule-editor {
-  grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr) auto;
+  grid-template-columns: minmax(100px, 1fr) minmax(120px, 1fr) minmax(0, 2fr) auto;
   align-items: end;
   margin-bottom: 0;
 }
@@ -605,11 +605,12 @@ tr[data-purpose="MANAGEMENT"] .ipam-prefix-purpose { color: #c4a5f4; }
 .ipam-rule-table {
   table-layout: fixed;
   width: 100%;
-  --data-table-min-width: 390px;
+  --data-table-min-width: 490px;
 }
 
 .ipam-rule-number { width: 48px; }
-.ipam-rule-operator { width: 28%; }
+.ipam-rule-field { width: 100px; }
+.ipam-rule-operator { width: 24%; }
 .ipam-rule-actions { width: 112px; }
 
 .ipam-rule-table :is(th, td) { white-space: nowrap; }
@@ -623,6 +624,6 @@ tr[data-purpose="MANAGEMENT"] .ipam-prefix-purpose { color: #c4a5f4; }
   justify-content: flex-start;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 700px) {
   .ipam-fields .ipam-rule-editor { grid-template-columns: minmax(0, 1fr); }
 }

@@ -84,6 +84,7 @@
 
   const tabs = [...form.querySelectorAll('[role=tab]')];
   const [scanTab, configTab] = tabs;
+  const field = document.getElementById('ipam-scan-rule-field');
   const operator = document.getElementById('ipam-scan-rule-operator');
   const value = document.getElementById('ipam-scan-rule-value');
   const addRule = document.getElementById('ipam-scan-rule-add');
@@ -94,6 +95,7 @@
   const cancelEdit = document.getElementById('ipam-scan-rule-edit-cancel');
   const editorTitle = document.getElementById('ipam-rule-editor-title');
   const ruleHelp = document.getElementById('ipam-scan-rule-help');
+  const fieldLabels = new Map([...field.options].map(option => [option.value, option.text]));
   const operatorLabels = new Map([...operator.options].map(option => [option.value, option.text]));
   const operatorHelp = {
     NOT_EQUALS: 'Use com cuidado. Esta regra pode excluir muitas interfaces, pois ignora todos os nomes diferentes do valor informado.',
@@ -140,7 +142,13 @@
 
   function syncRulesControls() {
     const locked = !originalRules || savingRules;
-    operator.disabled = value.disabled = cancelEdit.disabled = locked;
+    const ipRule = field.value === 'IP_ADDRESS';
+    for (const option of operator.options) {
+      option.disabled = option.hidden = ipRule && !['EQUALS', 'NOT_EQUALS'].includes(option.value);
+    }
+    if (operator.selectedOptions[0]?.disabled) operator.value = 'EQUALS';
+    value.placeholder = ipRule ? '10.20.8.11/24' : '<pppoe-*';
+    field.disabled = operator.disabled = value.disabled = cancelEdit.disabled = locked;
     addRule.disabled = locked || !operator.value || !value.value.trim();
     saveRules.disabled = locked || editingRule !== undefined ||
       JSON.stringify(draftRules) === JSON.stringify(originalRules.rules);
@@ -149,7 +157,9 @@
     cancelEdit.hidden = editingRule === undefined;
     editorTitle.textContent = addRule.querySelector('span').textContent =
       editingRule === undefined ? 'Adicionar regra' : 'Atualizar regra';
-    ruleHelp.textContent = operatorHelp[operator.value] ?? '';
+    ruleHelp.textContent = ipRule
+      ? (operator.value === 'NOT_EQUALS' ? 'Esta regra exclui os endereços com IP ou máscara diferentes do valor informado.' : '')
+      : operatorHelp[operator.value] ?? '';
     ruleHelp.hidden = !ruleHelp.textContent;
   }
 
@@ -164,7 +174,8 @@
     const rows = draftRules.map((rule, index) => {
       const row = ruleRow.content.firstElementChild.cloneNode(true);
       row.cells[0].textContent = index + 1;
-      const [operatorText, valueText] = row.querySelectorAll('.ipam-rule-text');
+      const [fieldText, operatorText, valueText] = row.querySelectorAll('.ipam-rule-text');
+      fieldText.textContent = fieldLabels.get(rule.field);
       operatorText.title = operatorText.textContent = operatorLabels.get(rule.operator);
       valueText.title = valueText.textContent = rule.value;
       const [edit, remove] = row.querySelectorAll('button');
@@ -172,6 +183,7 @@
       remove.setAttribute('aria-label', `Excluir regra ${index + 1}`);
       edit.addEventListener('click', () => {
         editingRule = rule;
+        field.value = rule.field;
         operator.value = rule.operator;
         value.value = rule.value;
         rulesError.hidden = true;
@@ -246,9 +258,9 @@
   });
 
   addRule.addEventListener('click', () => {
-    const rule = { operator: operator.value, value: value.value.trim() };
+    const rule = { field: field.value, operator: operator.value, value: value.value.trim() };
     if (draftRules.some(item => item !== editingRule &&
-      item.operator === rule.operator && item.value === rule.value)) {
+      item.field === rule.field && item.operator === rule.operator && item.value === rule.value)) {
       showRulesError('Esta regra já está cadastrada.');
       value.focus();
       return;
@@ -264,6 +276,7 @@
     resetRuleEditor();
     value.focus();
   });
+  field.addEventListener('change', syncRulesControls);
   operator.addEventListener('change', syncRulesControls);
   value.addEventListener('input', syncRulesControls);
   value.addEventListener('keydown', event => {
@@ -277,6 +290,7 @@
     loadingRules = false;
     originalRules = undefined;
     draftRules = [];
+    field.selectedIndex = 0;
     operator.selectedIndex = 0;
     ruleList.replaceChildren();
     resetRuleEditor();

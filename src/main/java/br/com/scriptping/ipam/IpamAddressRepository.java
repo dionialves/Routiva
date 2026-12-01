@@ -67,12 +67,12 @@ class IpamAddressRepository {
         AND (last_read_at IS NULL OR last_read_at <= ?) AND (? OR address NOT LIKE '%:%')
         """;
 
-    List<String> removableInterfaces(String hostId, IpamInterfaceDiscovery.Result result,
+    private List<String> removableInterfaces(String hostId, IpamInterfaceDiscovery.Result result,
                                      IpamDiscoveryRules.Configuration configuration) {
         var names = new LinkedHashSet<String>();
         if (!configuration.rules().isEmpty()) {
             jdbc.queryForList("SELECT DISTINCT interface_name FROM ipam_discovered_address WHERE host_id=?",
-                String.class, hostId).stream().filter(configuration::excludes).forEach(names::add);
+                String.class, hostId).stream().filter(name -> configuration.excludes(IpamDiscoveryRules.Field.INTERFACE, name)).forEach(names::add);
         }
         if (result.inventoryReadAt() != null) {
             jdbc.queryForList("SELECT DISTINCT interface_name FROM ipam_discovered_address WHERE host_id=? "
@@ -80,6 +80,25 @@ class IpamAddressRepository {
                 .stream().filter(name -> !result.observedInterfaces().contains(name)).forEach(names::add);
         }
         return List.copyOf(names);
+    }
+
+    private List<Discovered> excludedAddresses(String hostId, IpamDiscoveryRules.Configuration configuration) {
+        if (configuration.rules().stream().noneMatch(rule -> rule.field() == IpamDiscoveryRules.Field.IP_ADDRESS)) {
+            return List.of();
+        }
+        return jdbc.query("""
+            SELECT interface_name, address, prefix_length
+            FROM ipam_discovered_address WHERE host_id=?
+            """, (rs, index) -> new Discovered(hostId, rs.getString("interface_name"),
+                rs.getString("address"), rs.getInt("prefix_length"), null, null, null), hostId)
+            .stream().filter(row -> configuration.excludes(IpamDiscoveryRules.Field.IP_ADDRESS, row.cidr()))
+            .toList();
+    }
+
+    boolean hasRemovableRecords(String hostId, IpamInterfaceDiscovery.Result result,
+                                IpamDiscoveryRules.Configuration configuration) {
+        return !removableInterfaces(hostId, result, configuration).isEmpty()
+            || !excludedAddresses(hostId, configuration).isEmpty();
     }
 
     record DiscoveryImport(int inserted, int removed) {}
@@ -93,17 +112,20 @@ class IpamAddressRepository {
         int removed = 0;
         String deleteInterface = "DELETE FROM ipam_discovered_address WHERE host_id=? AND interface_name=? ";
         for (String name : removableInterfaces(hostId, result, configuration)) {
-            if (configuration.excludes(name)) {
+            if (configuration.excludes(IpamDiscoveryRules.Field.INTERFACE, name)) {
                 removed += jdbc.update(deleteInterface, hostId, name);
             } else {
                 removed += jdbc.update(deleteInterface + INVENTORY_SCOPE, hostId, name,
                     result.inventoryReadAt(), result.ipv6Read());
             }
         }
+        for (var row : excludedAddresses(hostId, configuration)) {
+            if (deleteDiscovered(hostId, row.interfaceName(), row.address(), row.prefixLength())) removed++;
+        }
         long readAt = System.currentTimeMillis();
         int inserted = 0;
         for (var row : rows) {
-            if (configuration.excludes(row.interfaceName())) continue;
+            if (configuration.excludes(row)) continue;
             int refreshed = jdbc.update("""
                 UPDATE ipam_discovered_address SET last_read_at=?, vlan_vid=CASE WHEN ? THEN ? ELSE vlan_vid END
                 WHERE host_id=? AND interface_name=? AND address=?

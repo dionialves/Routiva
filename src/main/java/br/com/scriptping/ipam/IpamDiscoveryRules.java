@@ -12,7 +12,23 @@ class IpamDiscoveryRules {
         PATTERN, EQUALS, NOT_EQUALS, CONTAINS, NOT_CONTAINS, STARTS_WITH, ENDS_WITH
     }
 
-    record Rule(Operator operator, String value) {
+    enum Field { INTERFACE, IP_ADDRESS }
+
+    record Rule(Field field, Operator operator, String value) {
+        Rule {
+            if (field == null) field = Field.INTERFACE;
+        }
+
+        Rule normalized() {
+            String operand = value.strip();
+            if (field == Field.IP_ADDRESS) {
+                if (operator != Operator.EQUALS && operator != Operator.NOT_EQUALS) {
+                    throw new IllegalArgumentException("Selecione Igual a ou Diferente de para IP Address.");
+                }
+                operand = normalizeCidr(operand);
+            }
+            return new Rule(field, operator, operand);
+        }
         boolean matches(String name) {
             return switch (operator) {
                 case PATTERN -> matchesPattern(name, value);
@@ -33,14 +49,18 @@ class IpamDiscoveryRules {
     }
 
     record Configuration(long revision, List<Rule> rules) {
-        boolean excludes(String name) {
-            return rules.stream().anyMatch(rule -> rule.matches(name));
+        boolean excludes(Field field, String value) {
+            return rules.stream().anyMatch(rule -> rule.field() == field && rule.matches(value));
+        }
+
+        boolean excludes(IpamAddressRepository.Discovered row) {
+            return excludes(Field.INTERFACE, row.interfaceName()) || excludes(Field.IP_ADDRESS, row.cidr());
         }
     }
 
     Configuration configuration() {
         return jdbc.query("""
-            SELECT settings.revision, rule.operator, rule.operand
+            SELECT settings.revision, rule.target_field, rule.operator, rule.operand
             FROM ipam_discovery_settings settings
             LEFT JOIN ipam_discovery_rule rule ON TRUE
             WHERE settings.id = 1
@@ -53,7 +73,8 @@ class IpamDiscoveryRules {
                 do {
                     String operator = rs.getString("operator");
                     if (operator != null) {
-                        rules.add(new Rule(Operator.valueOf(operator), rs.getString("operand")));
+                        rules.add(new Rule(Field.valueOf(rs.getString("target_field")),
+                            Operator.valueOf(operator), rs.getString("operand")));
                     }
                 } while (rs.next());
                 return new Configuration(revision, List.copyOf(rules));
@@ -70,10 +91,21 @@ class IpamDiscoveryRules {
         }
         if (!configuration().rules().equals(rules)) {
             jdbc.update("DELETE FROM ipam_discovery_rule");
-            jdbc.batchUpdate("INSERT INTO ipam_discovery_rule (operator, operand) VALUES (?, ?)",
-                rules.stream().map(rule -> new Object[] {rule.operator().name(), rule.value()}).toList());
+            jdbc.batchUpdate("INSERT INTO ipam_discovery_rule (target_field, operator, operand) VALUES (?, ?, ?)",
+                rules.stream().map(rule -> new Object[] {rule.field().name(), rule.operator().name(), rule.value()}).toList());
         }
         return true;
+    }
+
+    static String normalizeCidr(String value) {
+        String[] parts = value.split("/", -1);
+        if (parts.length != 2 || !parts[1].matches("[0-9]{1,3}")) {
+            throw new IllegalArgumentException("Informe o IP com máscara, por exemplo 10.20.8.11/24.");
+        }
+        IpPrefix ip = IpPrefix.addressOf(parts[0]);
+        int length = Integer.parseInt(parts[1]);
+        if (length > ip.bits()) throw new IllegalArgumentException("Máscara inválida para o endereço IP.");
+        return ip.addressText(ip.network()) + "/" + length;
     }
 
     static boolean matchesPattern(String name, String pattern) {

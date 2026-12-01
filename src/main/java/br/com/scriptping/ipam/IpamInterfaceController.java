@@ -238,8 +238,12 @@ class IpamInterfaceController {
                 || rule.value().length() > 255 || rule.value().indexOf(0) >= 0) {
                 return ResponseEntity.badRequest().body("Informe um operador e um valor de até 255 caracteres.");
             }
-            if (!rules.add(new IpamDiscoveryRules.Rule(rule.operator(), rule.value().strip()))) {
-                return ResponseEntity.badRequest().body("Há regras duplicadas na configuração.");
+            try {
+                if (!rules.add(rule.normalized())) {
+                    return ResponseEntity.badRequest().body("Há regras duplicadas na configuração.");
+                }
+            } catch (IllegalArgumentException invalidRule) {
+                return ResponseEntity.badRequest().body(invalidRule.getMessage());
             }
         }
         if (!discoveryRules.save(update.revision(), List.copyOf(rules))) {

@@ -165,7 +165,7 @@ class IpamInterfaceDiscovery {
         var configuration = discoveryRules.configuration();
         if (configuration.rules().isEmpty()) return result;
         var rows = result.rows().stream()
-            .filter(row -> !configuration.excludes(row.interfaceName()))
+            .filter(row -> !configuration.excludes(row))
             .toList();
         return new Result(rows, result.ipv6Read(), result.zabbixFallback(), result.vlanRead(),
             result.inventoryReadAt(), result.observedInterfaces());
@@ -187,7 +187,7 @@ class IpamInterfaceDiscovery {
     }
 
     boolean hasRemovableRecords(String hostId, Result result) {
-        return !addresses.removableInterfaces(hostId, result, discoveryRules.configuration()).isEmpty();
+        return addresses.hasRemovableRecords(hostId, result, discoveryRules.configuration());
     }
 
     IpamAddressRepository.DiscoveryImport include(String hostId, List<IpamAddressRepository.Discovered> rows, Result result) {

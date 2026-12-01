@@ -437,10 +437,16 @@
   </form>
 </th:block>
 <th:block th:fragment="discoveryRules">
-  <p>Defina regras para ignorar interfaces durante o escaneamento. As regras valem para todos os hosts e diferenciam maiúsculas de minúsculas.</p>
+  <p>As regras valem para todos os hosts. Nomes de interface diferenciam maiúsculas de minúsculas. Para IP Address, informe o IP com máscara.</p>
   <div class="ipam-fields">
     <fieldset class="ipam-rule-editor">
       <legend id="ipam-rule-editor-title">Adicionar regra</legend>
+      <label for="ipam-scan-rule-field">Campo
+        <select id="ipam-scan-rule-field">
+          <option value="INTERFACE">Interface</option>
+          <option value="IP_ADDRESS">IP Address</option>
+        </select>
+      </label>
       <label for="ipam-scan-rule-operator">Operador
         <select id="ipam-scan-rule-operator">
           <option value="PATTERN">Padrão com *</option>
@@ -477,6 +483,7 @@
       <td></td>
       <td><span class="ipam-rule-text"></span></td>
       <td><span class="ipam-rule-text"></span></td>
+      <td><span class="ipam-rule-text"></span></td>
       <td><div class="ipam-actions">
         <button type="button" class="system-button system-button-icon-only" title="Editar regra">
           <svg th:replace="~{shell :: icon('edit')}"></svg>
@@ -489,9 +496,10 @@
   </template>
 </th:block>
 <th:block th:fragment="discoveryRuleTable">
-  <colgroup><col class="ipam-rule-number"><col class="ipam-rule-operator"><col><col class="ipam-rule-actions"></colgroup>
+  <colgroup><col class="ipam-rule-number"><col class="ipam-rule-field"><col class="ipam-rule-operator"><col><col class="ipam-rule-actions"></colgroup>
   <thead><tr>
     <th scope="col">#</th>
+    <th scope="col">Campo</th>
     <th scope="col">Operador</th>
     <th scope="col">Regra (valor)</th>
     <th scope="col" data-sort-disabled>Ações</th>
