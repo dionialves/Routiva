@@ -32,6 +32,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 class IpamInterfaceDiscovery {
     private static final Set<String> SUPPORTED = Set.of("MikroTik", "Mimosa", "Digistar", "Datacom", "Ubiquiti", "Cisco");
+    private static final IpPrefix IPV4_LINK_LOCAL = IpPrefix.parse("169.254.0.0/16");
     private static final IpPrefix IPV6_LINK_LOCAL = IpPrefix.parse("fe80::/10");
     private static final Logger LOG = LoggerFactory.getLogger(IpamInterfaceDiscovery.class);
 
@@ -168,6 +169,7 @@ class IpamInterfaceDiscovery {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "O host não possui um endereço IP válido cadastrado no Zabbix.", ex);
         }
+        if (IPV4_LINK_LOCAL.contains(address)) return new Result(List.of(), false, true);
         var row = new IpamAddressRepository.Discovered(hostId, "Interface Zabbix",
             address.addressText(address.network()), address.bits(), null, null, null);
         return new Result(List.of(row), false, true);
@@ -351,7 +353,7 @@ class IpamInterfaceDiscovery {
             var address = IpPrefix.addressOf(cidr[0]);
             int length = Integer.parseInt(cidr[1]);
             if (length > address.bits()) throw new IllegalArgumentException("Prefixo inválido.");
-            if (IPV6_LINK_LOCAL.contains(address)) continue;
+            if (IPV4_LINK_LOCAL.contains(address) || IPV6_LINK_LOCAL.contains(address)) continue;
             rows.add(new IpamAddressRepository.Discovered(hostId, row.name(), address.addressText(address.network()), length, row.vid(), null, null));
         }
         return List.copyOf(rows);

@@ -203,7 +203,8 @@ class IpamTests {
             .thenReturn(link);
         when(link.routerOsVlans()).thenReturn("IPAM-BEGIN\nGerência POP\t238\nSem endereço\t932\nIPAM-END\n");
         when(link.routerOsAddresses(false)).thenReturn(
-            "IPAM-BEGIN\n10.20.8.10/24\tGerência POP\n10.20.8.11/24\tGerência POP\n10.20.8.99/24\tGerência POP\nIPAM-END\n");
+            "IPAM-BEGIN\n10.20.8.10/24\tGerência POP\n10.20.8.11/24\tGerência POP\n10.20.8.99/24\tGerência POP\n"
+                + "169.254.229.11/16\tGerência POP\n169.254.1.2/24\tGerência POP\nIPAM-END\n");
         when(link.routerOsAddresses(true)).thenReturn(
             "IPAM-BEGIN\n2001:db8::1/64\tbridge\nfe80::a55:31ff:fe92:8b5d/64\tbridge\nfebf::1/64\tbridge\nIPAM-END\n");
         mvc.perform(get("/ipam/interfaces")).andExpect(redirectedUrl("/ipam/ipaddresses"));

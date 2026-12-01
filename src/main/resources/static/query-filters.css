@@ -96,6 +96,13 @@
   outline:2px solid #53cfee;
   outline-offset:3px;
 }
+.query-filter-row .group-picker-trigger > span {
+  min-width:0;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+}
+.query-filter-row .group-picker-trigger > svg { flex-shrink:0; }
 .host-page #host-period-filter.query-filter-bar { padding:16px 26px; margin:8px 0 24px; }
 .availability-page .query-filter-row > .availability-range { flex:1 1 260px; }
 @media(max-width:760px) {
