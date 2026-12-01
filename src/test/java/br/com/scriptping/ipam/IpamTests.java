@@ -338,6 +338,13 @@ class IpamTests {
 
         assertThat(page("/ipam/ipaddresses")).contains("ipam-scan-config-tab", "&lt;pppoe-*")
             .doesNotContain("ipam-scan-rules-enabled");
+        tasks.require("ipam-host-discovery").execute(Map.of());
+        assertThat(jdbc.queryForList("SELECT interface_name FROM ipam_discovered_address WHERE host_id='321'", String.class))
+            .containsExactlyInAnyOrder("bridge", "<pppoe-cliente>");
+        jdbc.update("""
+            INSERT INTO ipam_manual_interface_address (host_id, interface_name, address, prefix_length, updated_at)
+            VALUES ('321', '<pppoe-manual>', '10.20.8.12', 24, 0)
+            """);
         String rules = "/api/ipam/interface-discovery/rules";
         jdbc.update("""
             INSERT INTO ipam_discovery_rule (operator, operand)
@@ -362,7 +369,18 @@ class IpamTests {
             """.formatted(revision);
         mvc.perform(put(rules).with(csrf()).contentType("application/json").content(excludeBoth))
             .andExpect(status().isNoContent());
-        preview(new MockHttpSession(), 0, true);
+        var session = new MockHttpSession();
+        String token = preview(session, 0, true);
+        mvc.perform(post("/api/ipam/interface-discovery/include").session(session).with(csrf())
+                .contentType("application/json").content("""
+                    {"token":"%s","selected":[]}
+                    """.formatted(token)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.removed").value(1));
+        assertThat(jdbc.queryForList("SELECT interface_name FROM ipam_discovered_address WHERE host_id='321'", String.class))
+            .isEmpty();
+        assertThat(jdbc.queryForList("SELECT interface_name FROM ipam_manual_interface_address WHERE host_id='321'", String.class))
+            .containsExactly("<pppoe-manual>");
         mvc.perform(put(rules).with(csrf()).contentType("application/json").content("""
             {"revision":%d,"rules":[
                 {"operator":"EQUALS","value":"bridge"},

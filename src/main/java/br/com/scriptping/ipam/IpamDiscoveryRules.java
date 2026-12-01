@@ -32,7 +32,11 @@ class IpamDiscoveryRules {
         this.jdbc = jdbc;
     }
 
-    record Configuration(long revision, List<Rule> rules) {}
+    record Configuration(long revision, List<Rule> rules) {
+        boolean excludes(String name) {
+            return rules.stream().anyMatch(rule -> rule.matches(name));
+        }
+    }
 
     Configuration configuration() {
         return jdbc.query("""

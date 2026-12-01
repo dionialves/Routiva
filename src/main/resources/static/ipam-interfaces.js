@@ -79,6 +79,7 @@
   const zabbix = document.getElementById('ipam-scan-zabbix');
   const choices = () => [...scanRows.querySelectorAll('input[type=checkbox]')];
   let token;
+  let cleanupOnly = false;
   let busy = false;
 
   const tabs = [...form.querySelectorAll('[role=tab]')];
@@ -303,11 +304,13 @@
     all.checked = count > 0 && count === controls.length;
     all.indeterminate = count > 0 && count < controls.length;
     all.disabled = busy || !controls.length;
-    include.disabled = busy || !count;
+    include.disabled = busy || (!count && !cleanupOnly);
   }
 
   function clearResults() {
     token = null;
+    cleanupOnly = false;
+    include.querySelector('span').textContent = 'Incluir';
     results.hidden = ipv6.hidden = vlanNotice.hidden = zabbix.hidden = error.hidden = true;
     scanRows.replaceChildren();
     syncSelection();
@@ -357,6 +360,8 @@
     try {
       const preview = await postJson(form.action, { body: params }, 'Não foi possível escanear o host.');
       token = preview.token;
+      cleanupOnly = preview.cleanupOnly;
+      if (cleanupOnly) include.querySelector('span').textContent = 'Aplicar exclusões';
       preview.rows.forEach(({ cidr, interfaceName, vid }, index) => {
         const row = scanRows.insertRow();
         const choice = document.createElement('input');
@@ -435,7 +440,7 @@
     if (busy || include.disabled || !token) return;
     const selected = choices().filter(control => control.checked).map(control => Number(control.value));
     error.hidden = true;
-    setBusy(true, include, 'Incluindo...');
+    setBusy(true, include, cleanupOnly ? 'Aplicando...' : 'Incluindo...');
     let result;
     try {
       result = await postJson(form.dataset.includeUrl, {
@@ -446,7 +451,7 @@
       error.textContent = failure.message;
       error.hidden = false;
     } finally {
-      setBusy(false, include, 'Incluir');
+      setBusy(false, include, cleanupOnly ? 'Aplicar exclusões' : 'Incluir');
     }
     if (!result) return;
     dialog.close();
@@ -454,6 +459,10 @@
       await refreshAddresses();
     } catch {
       window.notify('A importação foi concluída, mas a tabela não pôde ser atualizada.', 'error');
+      return;
+    }
+    if (result.removed > 0) {
+      window.notify(`${result.inserted} IPs incluídos e ${result.removed} removidos pelas regras de exclusão.`);
       return;
     }
     window.notify(result.inserted === 0 ? 'Nenhum endereço novo incluído. A tabela foi atualizada.'

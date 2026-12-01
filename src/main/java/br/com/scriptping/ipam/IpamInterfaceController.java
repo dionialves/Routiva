@@ -214,11 +214,11 @@ class IpamInterfaceController {
 
     private static final String PENDING_SCAN = IpamInterfaceController.class.getName() + ".pending";
     private record PendingScan(String token, String hostId, Instant expires, List<IpamAddressRepository.Discovered> rows,
-                               boolean vlanRead) {}
+                               boolean vlanRead, boolean cleanupOnly) {}
     record ScanRow(String cidr, String interfaceName, Integer vid) {}
-    record ScanPreview(String token, List<ScanRow> rows, boolean ipv6Read, boolean zabbixFallback, boolean vlanRead) {}
+    record ScanPreview(String token, List<ScanRow> rows, boolean ipv6Read, boolean zabbixFallback, boolean vlanRead,
+                       boolean cleanupOnly) {}
     record Inclusion(String token, List<Integer> selected) {}
-    record InclusionResult(int inserted) {}
 
     record RulesUpdate(Long revision, List<IpamDiscoveryRules.Rule> rules) {}
 
@@ -254,11 +254,12 @@ class IpamInterfaceController {
         try {
             var result = discovery.scan(hostId);
             String token = UUID.randomUUID().toString();
+            boolean cleanupOnly = result.rows().isEmpty() && discovery.hasExcludedRecords(hostId);
             session.setAttribute(PENDING_SCAN, new PendingScan(token, hostId, Instant.now().plusSeconds(600),
-                result.rows(), result.vlanRead()));
+                result.rows(), result.vlanRead(), cleanupOnly));
             return ResponseEntity.ok(new ScanPreview(token, result.rows().stream()
                 .map(row -> new ScanRow(row.cidr(), row.interfaceName(), row.vlanVid())).toList(),
-                result.ipv6Read(), result.zabbixFallback(), result.vlanRead()));
+                result.ipv6Read(), result.zabbixFallback(), result.vlanRead(), cleanupOnly));
         } catch (ResponseStatusException ex) {
             LOG.warn("Falha na descoberta de interfaces do host {}", hostId, ex);
             return ResponseEntity.status(ex.getStatusCode()).body(ex.getReason());
@@ -274,13 +275,13 @@ class IpamInterfaceController {
             || !scan.token().equals(inclusion.token()) || !scan.expires().isAfter(Instant.now())) {
             return ResponseEntity.status(409).body("O escaneamento expirou ou foi substituído. Escaneie o host novamente.");
         }
-        if (inclusion.selected() == null || inclusion.selected().isEmpty() || inclusion.selected().stream()
+        if (inclusion.selected() == null || (inclusion.selected().isEmpty() && !scan.cleanupOnly()) || inclusion.selected().stream()
             .anyMatch(index -> index == null || index < 0 || index >= scan.rows().size())) {
             return ResponseEntity.badRequest().body("Selecione pelo menos um endereço válido do escaneamento.");
         }
         try {
             var selected = inclusion.selected().stream().distinct().sorted().map(scan.rows()::get).toList();
-            return ResponseEntity.ok(new InclusionResult(discovery.include(scan.hostId(), selected, scan.vlanRead())));
+            return ResponseEntity.ok(discovery.include(scan.hostId(), selected, scan.vlanRead()));
         } catch (ResponseStatusException ex) {
             return ResponseEntity.status(ex.getStatusCode()).body(ex.getReason());
         } catch (RuntimeException ex) {

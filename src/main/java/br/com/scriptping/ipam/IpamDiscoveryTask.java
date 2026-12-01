@@ -50,13 +50,14 @@ class IpamDiscoveryTask implements ScheduledTask {
             try {
                 var result = discovery.scanScheduled(host.id());
                 checkInterrupted();
-                int newRows = discovery.include(host.id(), result.rows(), result.vlanRead());
+                var imported = discovery.include(host.id(), result.rows(), result.vlanRead());
                 completed++;
-                inserted += newRows;
+                inserted += imported.inserted();
                 if (result.zabbixFallback()) fallback++;
                 String source = result.zabbixFallback() ? "Zabbix" : "Equipamento";
                 detail = new Detail(host.id(), host.visibleName(), "COMPLETED",
-                    "%s · %d endereços encontrados, %d novos.".formatted(source, result.rows().size(), newRows));
+                    "%s · %d endereços encontrados, %d novos, %d removidos por regras."
+                        .formatted(source, result.rows().size(), imported.inserted(), imported.removed()));
             } catch (RuntimeException ex) {
                 checkInterrupted();
                 LOG.warn("Falha no escaneamento IPAM agendado do host {}", host.id(), ex);

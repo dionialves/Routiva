@@ -62,14 +62,34 @@ class IpamAddressRepository {
             entry.lastReadAt(), entry.manualId()) == 1;
     }
 
-    int includeDiscovered(String hostId, List<Discovered> rows, boolean vlanRead) {
+    List<String> discoveredInterfaces(String hostId) {
+        return jdbc.queryForList("""
+            SELECT DISTINCT interface_name FROM ipam_discovered_address WHERE host_id=?
+            """, String.class, hostId);
+    }
+
+    record DiscoveryImport(int inserted, int removed) {}
+
+    DiscoveryImport includeDiscovered(String hostId, List<Discovered> rows, boolean vlanRead,
+                                      IpamDiscoveryRules.Configuration configuration) {
         if (jdbc.queryForList("SELECT host_id FROM app_host WHERE host_id=? FOR UPDATE", String.class, hostId).isEmpty()) {
             throw new org.springframework.web.server.ResponseStatusException(
                 org.springframework.http.HttpStatus.NOT_FOUND, "Host não encontrado.");
         }
+        int removed = 0;
+        if (!configuration.rules().isEmpty()) {
+            for (String name : discoveredInterfaces(hostId)) {
+                if (configuration.excludes(name)) {
+                    removed += jdbc.update("""
+                        DELETE FROM ipam_discovered_address WHERE host_id=? AND interface_name=?
+                        """, hostId, name);
+                }
+            }
+        }
         long readAt = System.currentTimeMillis();
         int inserted = 0;
         for (var row : rows) {
+            if (configuration.excludes(row.interfaceName())) continue;
             int refreshed = jdbc.update("""
                 UPDATE ipam_discovered_address SET last_read_at=?, vlan_vid=CASE WHEN ? THEN ? ELSE vlan_vid END
                 WHERE host_id=? AND interface_name=? AND address=?
@@ -84,7 +104,7 @@ class IpamAddressRepository {
                 """, hostId, row.interfaceName(), row.address(), row.prefixLength(), row.vlanVid(), readAt,
                 hostId, row.interfaceName(), row.address());
         }
-        return inserted;
+        return new DiscoveryImport(inserted, removed);
     }
 
     boolean deleteManual(long id) {

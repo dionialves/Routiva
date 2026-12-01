@@ -154,7 +154,7 @@ class IpamInterfaceDiscovery {
         var configuration = discoveryRules.configuration();
         if (configuration.rules().isEmpty()) return result;
         var rows = result.rows().stream()
-            .filter(row -> configuration.rules().stream().noneMatch(rule -> rule.matches(row.interfaceName())))
+            .filter(row -> !configuration.excludes(row.interfaceName()))
             .toList();
         return new Result(rows, result.ipv6Read(), result.zabbixFallback(), result.vlanRead());
     }
@@ -173,8 +173,15 @@ class IpamInterfaceDiscovery {
         return new Result(List.of(row), false, true);
     }
 
-    int include(String hostId, List<IpamAddressRepository.Discovered> rows, boolean vlanRead) {
-        return transactions.execute(status -> addresses.includeDiscovered(hostId, rows, vlanRead));
+    boolean hasExcludedRecords(String hostId) {
+        var configuration = discoveryRules.configuration();
+        return !configuration.rules().isEmpty()
+            && addresses.discoveredInterfaces(hostId).stream().anyMatch(configuration::excludes);
+    }
+
+    IpamAddressRepository.DiscoveryImport include(String hostId, List<IpamAddressRepository.Discovered> rows, boolean vlanRead) {
+        return transactions.execute(status ->
+            addresses.includeDiscovered(hostId, rows, vlanRead, discoveryRules.configuration()));
     }
 
     private Result readSsh(Host host, String manufacturer, Connection credentials) throws Exception {
