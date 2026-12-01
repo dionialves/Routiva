@@ -345,9 +345,21 @@
   </div>
 </div>
 <th:block th:fragment="discoveryRows">
+  <colgroup>
+    <col class="ipam-discovery-select-col">
+    <col class="ipam-discovery-ip-col">
+    <col>
+    <col class="ipam-discovery-interface-col">
+    <col class="ipam-discovery-vid-col">
+    <col class="ipam-discovery-prefix-col">
+    <col class="ipam-discovery-vlan-col">
+    <col class="ipam-discovery-conflict-col">
+    <col class="ipam-discovery-origin-col">
+    <col class="ipam-discovery-updated-col">
+  </colgroup>
   <thead><tr><th scope="col" class="ipam-discovery-select" data-sort-disabled>
       <input id="ipam-discovered-all" type="checkbox" aria-label="Selecionar todos os endereços da página" disabled>
-    </th><th scope="col">IP Address</th><th scope="col">Host</th><th scope="col" class="ipam-discovery-interface">Interface</th><th scope="col">VID</th>
+    </th><th scope="col">IP Address</th><th scope="col">Host</th><th scope="col">Interface</th><th scope="col">VID</th>
     <th scope="col">Prefixo</th><th scope="col" class="ipam-discovery-flag">VLAN</th>
     <th scope="col" class="ipam-discovery-flag">Conflito</th><th scope="col" class="ipam-discovery-flag">Origem</th><th scope="col">Última atualização</th></tr></thead>
   <tbody id="ipam-discovered-rows" th:fragment="discoveryBody">
@@ -360,14 +372,14 @@
       <td><button type="button" class="system-table-link" data-ipam-address-record
           th:attr="data-id=${address.manualId},data-cidr=${address.cidr()},data-host-id=${address.hostId},
                    data-interface-name=${address.interfaceName},data-vid=${address.vlanVid}"
-          th:text="${address.cidr()}"></button></td>
+          th:title="${address.cidr()}" th:text="${address.cidr()}"></button></td>
       <td th:with="host=${hostsById[address.hostId]}">
         <th:block th:if="${host != null}">
           <a th:replace="~{ipam-fragments :: hostActionLink(${host.id}, ${host.visibleName}, ${#strings.isEmpty(host.ip) ? host.dns : host.ip})}"></a>
         </th:block>
-        <span th:unless="${host != null}" th:text="${address.hostId}"></span>
+        <span th:unless="${host != null}" th:title="${address.hostId}" th:text="${address.hostId}"></span>
       </td>
-      <td th:text="${address.interfaceName}"></td>
+      <td th:title="${address.interfaceName}" th:text="${address.interfaceName}"></td>
       <td>
         <a th:if="${row.vlan != null}" class="system-table-link"
            th:href="@{/ipam/vlans/{id}(id=${row.vlan.id})}" th:title="${row.vlan.name}" th:text="${row.vlan.vid}"></a>
@@ -377,7 +389,7 @@
       </td>
       <td>
         <a th:if="${row.prefix != null}" class="system-table-link"
-           th:href="@{/ipam/redes/{id}(id=${row.prefix.id})}" th:text="${row.prefix.cidr()}"></a>
+           th:title="${row.prefix.cidr()}" th:href="@{/ipam/redes/{id}(id=${row.prefix.id})}" th:text="${row.prefix.cidr()}"></a>
         <span th:unless="${row.prefix != null}" title="Prefixo não encontrado">—</span>
       </td>
       <td th:replace="~{ipam-fragments :: discoveryFlag(${row.vlanLinked()}, ${row.vlanLinked() ? 'VLAN: vinculada' : row.vlanStatus})}"></td>

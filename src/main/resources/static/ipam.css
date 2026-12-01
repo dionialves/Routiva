@@ -393,12 +393,32 @@ tr[data-purpose="MANAGEMENT"] .ipam-prefix-purpose { color: #c4a5f4; }
 
 .ipam-discovery-page .ipam-discovery-results {
   min-width: 0;
-  --data-table-min-width: 850px;
+  --data-table-min-width: 1100px;
 }
 .ipam-discovery-results .system-table-heading > svg { display: none; }
-.ipam-discovery-results thead :is(th:nth-child(5), .ipam-discovery-flag) { width: 8%; }
-.ipam-discovery-select { width: 1%; }
-.ipam-discovery-interface { min-width: 105px; }
+.ipam-discovery-results .system-data-table { table-layout: fixed; }
+.ipam-discovery-results .system-data-table :is(th, td) { padding-inline: 10px; }
+.ipam-discovery-results .system-data-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ipam-discovery-results .system-data-table button[data-ipam-address-record] {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ipam-discovery-results .ipam-discovery-select { text-align: center; }
+.ipam-discovery-select-col { width: 48px; }
+.ipam-discovery-ip-col { width: 15%; }
+.ipam-discovery-interface-col { width: 14%; }
+.ipam-discovery-vid-col { width: 64px; }
+.ipam-discovery-prefix-col { width: 13%; }
+.ipam-discovery-vlan-col { width: 66px; }
+.ipam-discovery-conflict-col { width: 80px; }
+.ipam-discovery-origin-col { width: 70px; }
+.ipam-discovery-updated-col { width: 166px; }
 .ipam-discovery-footer {
   display: flex;
   flex-wrap: wrap;
@@ -408,10 +428,6 @@ tr[data-purpose="MANAGEMENT"] .ipam-prefix-purpose { color: #c4a5f4; }
   margin-top: 8px;
 }
 .ipam-discovery-footer .system-pagination:not([hidden]) { margin: 0 0 0 auto; }
-#ipam-discovered-rows :is(td:nth-child(3), td:nth-child(4)) {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
 
 @media (prefers-color-scheme: light) {
   #ipam-discovery-filters .query-filter-segmented input:checked + span {
