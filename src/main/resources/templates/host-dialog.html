@@ -3,7 +3,7 @@
 <th:block th:replace="~{design-system :: dialogStyles}"></th:block>
 <th:block th:replace="~{design-system :: analysisDialogStyles}"></th:block>
 <th:block th:replace="~{design-system :: picker}"></th:block>
-<link rel="stylesheet" href="/hosts.css?v=20261202-availability">
+<link rel="stylesheet" href="/hosts.css?v=20261202-stacked-switches">
 <script src="/multi-picker.js" defer></script>
 <script src="/hosts.js?v=20261202-availability" defer></script>
 </th:block></head><body>
@@ -12,8 +12,8 @@
   <form id="host-form" class="connection-form form-dialog-frame" novalidate>
     <header th:replace="~{design-system :: modalHeader('host-dialog-title', 'Novo host', 'host-dialog-description', 'O novo host será cadastrado no Zabbix ao salvar.', 'server', 'host-close', 'Fechar configuração do host')}"></header>
     <div class="analysis-tabs host-tabs host-edit-tabs" role="tablist" aria-label="Configuração do host">
-        <button type="button" id="host-general-tab" role="tab" aria-selected="true" aria-controls="host-general"><svg th:replace="~{shell :: icon('settings')}"></svg><span><strong>Configuração</strong></span></button>
-        <button type="button" id="host-auth-tab" role="tab" aria-selected="false" aria-controls="host-auth" tabindex="-1"><svg th:replace="~{shell :: icon('key')}"></svg><span><strong>Autenticação</strong></span></button>
+        <button type="button" id="host-general-tab" role="tab" aria-selected="true" aria-controls="host-general"><svg th:replace="~{shell :: icon('info')}"></svg><span><strong>Geral</strong></span></button>
+        <button type="button" id="host-auth-tab" role="tab" aria-selected="false" aria-controls="host-auth" tabindex="-1"><svg th:replace="~{shell :: icon('settings')}"></svg><span><strong>Configurações</strong></span></button>
     </div>
     <div id="host-edit-content" class="host-edit-content">
       <div id="host-general" class="host-form-fields" role="tabpanel" aria-labelledby="host-general-tab">
@@ -24,9 +24,6 @@
           <div class="host-identity-field"><label for="host-visible-name">Nome visível</label><div class="host-field"><input id="host-visible-name" name="visibleName" maxlength="128" autocomplete="off" aria-describedby="host-visible-name-help"><small id="host-visible-name-help">Se vazio, utiliza o nome do host.</small></div></div>
           <div class="host-active-field"><label for="host-active">Ativo</label><div class="host-active-control"><input id="host-active" name="active" type="checkbox" role="switch" class="system-switch" checked></div></div>
         </div>
-      </th:block></section>
-      <section th:replace="~{design-system :: formSection('host-monitoring-title', 'Disponibilidade', 'activity', ~{host-dialog :: hostMonitoring})}"><th:block th:fragment="hostMonitoring">
-        <div class="host-auth-field"><label for="host-availability-enabled">Monitorar disponibilidade</label><div class="host-auth-tls-control"><input id="host-availability-enabled" type="checkbox" role="switch" class="system-switch" checked></div></div>
       </th:block></section>
       <section th:replace="~{design-system :: formSection('host-associations-title', 'Associação', 'layers', ~{host-dialog :: hostAssociations})}"><th:block th:fragment="hostAssociations">
         <div class="host-association-grid"><div th:replace="~{multi-picker :: checklist('host-template', 'Templates', 'server', 'Selecione os templates', 'Pesquisar template')}"></div>
@@ -65,9 +62,18 @@
         </th:block></section>
         <section th:replace="~{design-system :: formSection('host-backup-title', 'Backup', 'file', ~{host-dialog :: hostBackupPanel})}"><th:block th:fragment="hostBackupPanel">
           <fieldset id="host-backup-fields" class="host-auth-fields" disabled>
-            <div class="host-auth-field"><label for="host-backup-enabled">Realizar backup</label><div class="host-auth-tls-control"><input id="host-backup-enabled" type="checkbox" role="switch" class="system-switch"></div></div>
+            <label class="host-stacked-switch" for="host-backup-enabled">
+              <span>Realizar backup</span>
+              <input id="host-backup-enabled" type="checkbox" role="switch" class="system-switch">
+            </label>
             <div class="host-auth-field"><label for="host-backup-retention">Backups mantidos por host</label><input id="host-backup-retention" type="number" min="1" max="2147483647" step="1" value="5" required></div>
           </fieldset>
+        </th:block></section>
+        <section th:replace="~{design-system :: formSection('host-monitoring-title', 'Disponibilidade', 'activity', ~{host-dialog :: hostMonitoring})}"><th:block th:fragment="hostMonitoring">
+          <label class="host-stacked-switch" for="host-availability-enabled">
+            <span>Monitorar disponibilidade</span>
+            <input id="host-availability-enabled" type="checkbox" role="switch" class="system-switch" checked>
+          </label>
         </th:block></section>
       </div>
     </div>
