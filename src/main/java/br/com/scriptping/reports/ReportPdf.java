@@ -154,8 +154,11 @@ final class ReportPdf {
                 y -= 14;
             }
         }
-        text(definition.section(), MARGIN, y, usable, 10, true, Alignment.LEFT, INK);
-        y -= 8;
+        for (String line : wrap(definition.section(), usable, 10)) {
+            text(line, MARGIN, y, usable, 10, true, Alignment.LEFT, INK);
+            y -= LINE_HEIGHT;
+        }
+        y += LINE_HEIGHT - 8;
         rule(y);
         int headerLines = definition.columns().stream().mapToInt(column -> column.label().split("\\R").length)
             .max().orElse(1);

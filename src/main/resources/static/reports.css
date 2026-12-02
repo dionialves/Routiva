@@ -89,7 +89,7 @@
   gap: 8px;
 }
 
-#backup-summary-download-error {
+.backup-summary-actions [role="alert"] {
   flex-basis: 100%;
   margin: 0;
   color: var(--error);
@@ -295,4 +295,46 @@
   .reports-catalog .report-card,
   .report-card-name,
   .report-card-icons > .ui-icon { transition: none; }
+}
+
+.outage-report-period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+
+.outage-report-period label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.outage-report-period input {
+  min-height: 36px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.outage-report-table {
+  --data-table-min-width: 640px;
+  table-layout: fixed;
+}
+
+.outage-report-table th:is([data-order="ONLINE"], [data-order="OFFLINE"], [data-order="AFFECTED"]) {
+  width: 110px;
+}
+
+.outage-report-table th[data-order="FULL_LOSS"] {
+  width: 160px;
+}
+
+.outage-report-table td:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

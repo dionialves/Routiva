@@ -9,9 +9,9 @@
   <th:block th:replace="~{design-system :: layout}"></th:block>
   <th:block th:replace="~{design-system :: actions}"></th:block>
   <th:block th:replace="~{design-system :: dialogStyles}"></th:block>
-  <link rel="stylesheet" href="/reports.css?v=20261127-summary-columns">
+  <link rel="stylesheet" href="/reports.css?v=outage-report-5">
   <script src="/shell.js" defer></script>
-  <script src="/reports.js?v=20261127-pdf-filename" defer></script>
+  <script src="/reports.js?v=outage-report-5" defer></script>
 </head>
 <body>
 <aside th:replace="~{shell :: sidebar('reports')}"></aside>
@@ -84,10 +84,59 @@
     <footer th:replace="~{design-system :: modalFooter(~{reports :: backupSummaryActions})}">
       <div th:fragment="backupSummaryActions" class="backup-summary-actions">
         <button id="backup-summary-cancel" type="button" class="system-button"><svg th:replace="~{shell :: icon('close')}"></svg>Fechar</button>
-        <form id="backup-summary-download" method="get" action="/relatorios/resumo-backup/pdf">
+        <form id="backup-summary-download" data-report-download data-error="backup-summary-download-error" method="get" action="/relatorios/resumo-backup/pdf">
           <button type="submit" class="system-button system-button-primary"><svg th:replace="~{shell :: icon('download')}"></svg>Baixar relatório</button>
         </form>
         <p id="backup-summary-download-error" role="alert"></p>
+      </div>
+    </footer>
+  </div>
+</dialog>
+</th:block>
+<th:block th:fragment="outageReportDialog">
+<dialog th:replace="~{design-system :: modalDialog('outage-report-dialog', 'outage-report-title', 'outage-report-description', ~{reports :: outageReportContent}, 'app-modal-adaptive')}">
+  <div th:fragment="outageReportContent" class="form-dialog-frame">
+    <header th:replace="~{design-system :: modalHeader('outage-report-title', 'Indisponibilidade por POP', 'outage-report-description', 'Consulte os grupos com pelo menos um host que teve 30 perdas de ping ou mais em um minuto.', 'activity', 'outage-report-close', 'Fechar relatório')}"></header>
+    <div class="form-dialog-content outage-report-content">
+      <form id="outage-report-form" method="get" action="/relatorios/indisponibilidade">
+        <div class="outage-report-period">
+          <label for="outage-start">Data e hora inicial<input id="outage-start" name="inicio" type="datetime-local" required></label>
+          <label for="outage-end">Data e hora final<input id="outage-end" name="fim" type="datetime-local" required></label>
+          <button type="submit" class="system-button system-button-primary">
+            <svg th:replace="~{shell :: icon('file')}"></svg>Gerar relatório
+          </button>
+        </div>
+      </form>
+      <section id="outage-report-results" aria-labelledby="outage-results-title" hidden>
+        <p id="outage-report-coverage" role="status" hidden></p>
+        <div th:replace="~{design-system :: tableHeading('outage-results-title', 'Grupos de hosts afetados', 'activity', 'outage-report-rows')}"></div>
+        <div th:replace="~{design-system :: dataTableRegion('Indisponibilidade', ~{reports :: outageRows}, 'outage-report-table', '', null, false)}">
+          <th:block th:fragment="outageRows">
+            <thead>
+              <tr>
+                <th scope="col" data-order="NAME" aria-sort="ascending">Grupo de hosts</th>
+                <th scope="col" data-order="ONLINE">Online médio</th><th scope="col" data-order="OFFLINE">Offline médio</th>
+                <th scope="col" data-order="AFFECTED">Min. afetados</th>
+                <th scope="col" data-order="FULL_LOSS">Min. com 100% de perda</th>
+              </tr>
+            </thead>
+            <tbody id="outage-report-rows"></tbody>
+          </th:block>
+        </div>
+        <nav th:replace="~{design-system :: tablePagination('Paginação da indisponibilidade', 'outage-report-pagination', 'registros', 'outage-report-rows', 10)}"></nav>
+      </section>
+    </div>
+    <footer th:replace="~{design-system :: modalFooter(~{reports :: outageReportActions})}">
+      <div th:fragment="outageReportActions" class="backup-summary-actions">
+        <button id="outage-report-cancel" type="button" class="system-button"><svg th:replace="~{shell :: icon('close')}"></svg>Fechar</button>
+        <form id="outage-report-download" data-report-download data-error="outage-report-download-error" method="get" action="/relatorios/indisponibilidade/pdf">
+          <input type="hidden" name="inicio">
+          <input type="hidden" name="fim">
+          <input type="hidden" name="ordem">
+          <input type="hidden" name="decrescente">
+          <button type="submit" class="system-button system-button-primary" disabled><svg th:replace="~{shell :: icon('download')}"></svg>Baixar relatório</button>
+        </form>
+        <p id="outage-report-download-error" role="alert"></p>
       </div>
     </footer>
   </div>

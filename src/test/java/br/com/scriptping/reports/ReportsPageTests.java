@@ -25,6 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ReportsPageTests {
     @Autowired MockMvc mvc;
     @MockitoBean HostRepository hosts;
+    @MockitoBean OutageReport outages;
     @MockitoBean UserRepository users;
     @MockitoBean UserService userService;
 
@@ -33,6 +34,8 @@ class ReportsPageTests {
     void protectsReportAndDownloadWithBackupPermissions() throws Exception {
         mvc.perform(get("/relatorios")).andExpect(status().isForbidden());
         mvc.perform(get("/relatorios/resumo-backup/pdf")).andExpect(status().isForbidden());
+        mvc.perform(get("/relatorios/indisponibilidade")).andExpect(status().isForbidden());
+        mvc.perform(get("/relatorios/indisponibilidade/pdf")).andExpect(status().isForbidden());
     }
 
     @Test
@@ -47,7 +50,7 @@ class ReportsPageTests {
     }
 
     @Test
-    void rendersTheCatalogWithCategoryDescriptionAndOneDialog() throws Exception {
+    void rendersEachCatalogDialogOnce() throws Exception {
         String html = mvc.perform(get("/relatorios")).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
 
@@ -55,9 +58,10 @@ class ReportsPageTests {
                 "Acompanhe o armazenamento e a retenção dos backups dos equipamentos.",
                 "data-report-id=\"resumo-backup\"", "aria-controls=\"backup-summary-dialog\"",
                 "Retenção, quantidade de cópias armazenadas e último backup dos hosts.")
-            .doesNotContain("Relatórios disponíveis", "report-rows", "reports-pagination",
+            .doesNotContain("Relatórios disponíveis", "id=\"report-rows\"", "reports-pagination",
                 "report-search", "data-report-count");
         assertThat(html.split("id=\"backup-summary-dialog\"", -1)).hasSize(2);
+        assertThat(html.split("id=\"outage-report-dialog\"", -1)).hasSize(2);
     }
 
     @Test
@@ -69,6 +73,27 @@ class ReportsPageTests {
         assertThat(html).contains("app-modal-adaptive", "aria-describedby=\"backup-summary-description\"",
                 "data-tone=\"neutral\"", "id=\"backup-summary-download\"")
             .doesNotContain("data-tone=\"missing\"");
+    }
+
+    @Test
+    void generatesTheOutageReportAndExportsTheSelectedPeriod() throws Exception {
+        var start = java.time.LocalDateTime.parse("2026-11-01T00:00");
+        var end = start.plusMinutes(5);
+        when(outages.generate(start, end, OutageReport.Sort.OFFLINE, true)).thenReturn(new OutageReport.Result("Período consultado", "",
+            List.of(new OutageReport.Row("POP Norte", 240_000, 60_000, 1, 1),
+                new OutageReport.Row("POP Centro", 270_000, 30_000, 1, 0))));
+
+        mvc.perform(get("/relatorios/indisponibilidade").param("inicio", start.toString()).param("fim", end.toString()).param("ordem", "OFFLINE").param("decrescente", "true"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.rows[0].name").value("POP Norte"))
+            .andExpect(jsonPath("$.rows[0].fullLossMinutes").value(1));
+        var response = mvc.perform(get("/relatorios/indisponibilidade/pdf")
+                .param("inicio", start.toString()).param("fim", end.toString()).param("ordem", "OFFLINE").param("decrescente", "true"))
+            .andExpect(status().isOk()).andExpect(content().contentType("application/pdf"))
+            .andReturn().getResponse();
+
+        String pdf = new String(response.getContentAsByteArray(), Charset.forName("windows-1252"));
+        assertThat(pdf).startsWith("%PDF-1.4").contains("Indisponibilidade por POP", "Período consultado", "(00:01:00)")
+            .containsSubsequence("(POP Norte)", "(POP Centro)").doesNotContain("(Host)", "(IP)", "Tempos médios dos hosts", "America/Sao_Paulo");
     }
 
     @org.junit.jupiter.params.ParameterizedTest

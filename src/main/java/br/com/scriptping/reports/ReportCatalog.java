@@ -12,7 +12,14 @@ final class ReportCatalog {
         "Retenção, quantidade de cópias armazenadas e último backup dos hosts.",
         BACKUP, "file", "backup-summary-dialog", "backupReportDialog", "ROLE_ADMIN", 10);
 
-    private static final List<Report> REPORTS = List.of(BACKUP_SUMMARY);
+    private static final Category MONITORING = new Category("monitoramento", "Monitoramento", "activity",
+        "Investigue a indisponibilidade dos pontos monitorados.");
+
+    static final Report OUTAGES = new Report("indisponibilidade", "Indisponibilidade por POP",
+        "Grupos e hosts com pelo menos 30 perdas de ping em um minuto.",
+        MONITORING, "file", "outage-report-dialog", "outageReportDialog", "ROLE_ADMIN", 20);
+
+    private static final List<Report> REPORTS = List.of(BACKUP_SUMMARY, OUTAGES);
 
     private ReportCatalog() {}
 

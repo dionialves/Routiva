@@ -3,6 +3,8 @@ package br.com.scriptping.reports;
 import br.com.scriptping.hosts.HostRepository;
 import br.com.scriptping.security.UserPrincipal;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import org.springframework.format.annotation.DateTimeFormat;
 import java.time.ZoneId;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
@@ -16,14 +18,17 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 @Controller
 class ReportsController {
     private final HostRepository hosts;
     private final ZoneId zone;
+    private final OutageReport outages;
 
-    ReportsController(HostRepository hosts, @Value("${spring.jackson.time-zone:America/Sao_Paulo}") String zone) {
+    ReportsController(HostRepository hosts, OutageReport outages, @Value("${spring.jackson.time-zone:America/Sao_Paulo}") String zone) {
         this.hosts = hosts;
+        this.outages = outages;
         this.zone = ZoneId.of(zone);
     }
 
@@ -45,10 +50,37 @@ class ReportsController {
         if (!ReportCatalog.BACKUP_SUMMARY.permitted(authentication)) {
             throw new AccessDeniedException("Acesso não permitido.");
         }
+        return attachment(BackupSummaryPdf.render(summary(), issuance(authentication)));
+    }
+
+    @GetMapping(value = "/relatorios/indisponibilidade", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<OutageReport.Result> outages(
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime inicio,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fim,
+        @RequestParam(defaultValue = "NAME") OutageReport.Sort ordem,
+        @RequestParam(defaultValue = "false") boolean decrescente) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .body(outages.generate(inicio, fim, ordem, decrescente));
+    }
+
+    @GetMapping(value = "/relatorios/indisponibilidade/pdf", produces = MediaType.APPLICATION_PDF_VALUE)
+    ResponseEntity<byte[]> outagePdf(
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime inicio,
+        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fim,
+        @RequestParam(defaultValue = "NAME") OutageReport.Sort ordem,
+        @RequestParam(defaultValue = "false") boolean decrescente,
+        Authentication authentication) {
+        var result = outages.generate(inicio, fim, ordem, decrescente);
+        return attachment(OutageReport.pdf(result, issuance(authentication)));
+    }
+
+    private ReportPdf.Issuance issuance(Authentication authentication) {
         String user = authentication.getPrincipal() instanceof UserPrincipal principal
             ? principal.name() : authentication.getName();
-        var issuance = new ReportPdf.Issuance(Instant.now(), zone, user);
-        var pdf = BackupSummaryPdf.render(summary(), issuance);
+        return new ReportPdf.Issuance(Instant.now(), zone, user);
+    }
+
+    private ResponseEntity<byte[]> attachment(ReportPdf.Document pdf) {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF)
             .cacheControl(CacheControl.noStore())
             .header(HttpHeaders.CONTENT_DISPOSITION,
