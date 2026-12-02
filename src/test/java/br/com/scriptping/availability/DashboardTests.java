@@ -155,6 +155,12 @@ class DashboardTests {
             .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         assertThat(groupHtml).contains("data-group-table=\"false\"", "id=\"host-search\"", "data-sort=\"groups\"")
             .doesNotContain("id=\"incident-group-picker\"");
+
+        String hostHtml = mvc.perform(get("/disponibilidade").param("hostId", "123"))
+            .andExpect(status().isOk()).andReturn().getResponse()
+            .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(hostHtml).contains("id=\"technical\"", "id=\"availability-chart\"", "id=\"latency-chart\"")
+            .doesNotContain("id=\"availability-hosts\"", "id=\"availability-pagination\"", "id=\"host-search\"");
     }
 
     @Test

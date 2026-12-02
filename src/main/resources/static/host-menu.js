@@ -58,6 +58,7 @@ window.HostMenu = (() => {
       inventory: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
       settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>',
       map: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15m6-12v15"/>',
+      activity: '<use href="/icons.svg#activity"></use>',
       alert: '<use href="/icons.svg#alert"></use>',
       pulse: '<path d="M2 12h5l3-9 4 18 3-9h5"/>'
     };
@@ -82,7 +83,7 @@ window.HostMenu = (() => {
     }
     if (groupId) {
       const group = section(availabilityUrl ? 'Grupo de Host' : 'Grupo de hosts');
-      if (availabilityUrl) action(group, 'Disponibilidade', availabilityUrl, 'pulse');
+      if (availabilityUrl) action(group, 'Disponibilidade', availabilityUrl, 'activity');
       action(group, 'Incidentes', `/incidentes?groupId=${encodeURIComponent(groupId)}`, 'alert');
       action(group, availabilityUrl ? 'Abrir Grupo' : 'Hosts do Grupo',
         `/diagnostico/grupos/${encodeURIComponent(groupId)}`, 'inventory');
@@ -126,7 +127,8 @@ window.HostMenu = (() => {
           item.disabled = true;
           item.title = 'Será implementado em breve.';
         }
-        action(host, 'Incidentes', `/incidentes?hostId=${encodeURIComponent(hostId)}`, 'pulse');
+        if (availabilityUrl) action(host, 'Disponibilidade', availabilityUrl, 'activity');
+        action(host, 'Incidentes', `/incidentes?hostId=${encodeURIComponent(hostId)}`, 'alert');
         if (canConfigure) {
           action(host, 'Configurações', null, 'settings', () => window.HostConfiguration.open(hostId, link));
         }

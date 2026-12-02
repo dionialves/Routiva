@@ -19,6 +19,12 @@ public class AvailabilityDashboard {
         public Result(List<Host.Group> groups, View view) { this(groups, view, List.of()); }
     }
 
+    record HostView(String name, View view) {}
+
+    HostView hostView(int minutes, String hostId, Long from, Long to, Integer bucket) {
+        return cache.hostView(minutes, hostId, from, to, bucket);
+    }
+
     static final class GroupRows {
         private static final class Total {
             String name;

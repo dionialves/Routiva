@@ -147,6 +147,21 @@ public class AvailabilitySnapshotCache {
         }
         var hosts = generation.visibleHosts.stream().filter(h -> groupId.isEmpty()
             || h.groups().stream().anyMatch(g -> ids.contains(g.id()))).toList();
+        return historicalView(generation, hosts, minutes, from, to, bucket, groupTable);
+    }
+
+    AvailabilityDashboard.HostView hostView(int minutes, String hostId, Long from, Long to, Integer bucket) {
+        var generation = visibleGeneration();
+        if (generation == null) return null;
+        var host = findHost(generation, hostId);
+        var hosts = List.of(host);
+        var view = from == null && bucket == null ? generation.snapshot.view(minutes, hosts)
+            : historicalView(generation, hosts, minutes, from, to, bucket, false).view();
+        return new AvailabilityDashboard.HostView(host.name(), view);
+    }
+
+    private AvailabilityDashboard.Result historicalView(Generation generation, List<Host> hosts,
+        int minutes, Long from, Long to, Integer bucket, boolean groupTable) {
         long end = to == null ? generation.snapshot.to() : to;
         long start = from == null ? AvailabilityPeriod.of(minutes).from(end) : from;
         int duration = (int) ((end - start) / 60_000);
@@ -257,8 +272,11 @@ public class AvailabilitySnapshotCache {
     public HostAvailabilityService.Report host(String id, int minutes) {
         var generation=visibleGeneration();
         if (generation==null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Carregando indicadores");
-        var host=generation.visibleHosts.stream().filter(h -> h.id().equals(id)).findFirst()
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        return generation.snapshot.view(minutes, List.of(host)).report();
+        return generation.snapshot.view(minutes, List.of(findHost(generation, id))).report();
+    }
+
+    private Host findHost(Generation generation, String id) {
+        return generation.visibleHosts.stream().filter(h -> h.id().equals(id)).findFirst()
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Host indisponível"));
     }
 }

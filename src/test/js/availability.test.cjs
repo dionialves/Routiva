@@ -304,3 +304,37 @@ test('group table filters rows and links to the same historical period for a sin
   assert.equal(filter.get('tableGroups'), 'g1');
   assert.equal(filter.get('groupId'), '');
 });
+
+test('host action preserves the selected period and opens charts without paginated rows', async () => {
+  const to = Math.floor(Date.now() / 60000) * 60000;
+  const from = to - 3600000;
+  const group = surface(`?groupId=g1&from=${from}&to=${to}`);
+  group.respond(0, data());
+  await flush();
+
+  const cell = group.elements['availability-hosts'].children[0].children[0].children[0];
+  const menu = cell.children.at(-1);
+  const action = menu.children.at(-1).children.find(item => item.children[0]?.textContent === 'Disponibilidade');
+  const detail = new URL(action.href, 'http://localhost');
+  assert.equal(detail.searchParams.get('hostId'), '0');
+  assert.equal(detail.searchParams.get('from'), String(from));
+  assert.equal(detail.searchParams.get('to'), String(to));
+  assert.equal(detail.searchParams.has('groupId'), false);
+
+  const host = surface(detail.search);
+  const request = new URL(host.requests[0].url, 'http://localhost');
+  assert.equal(request.search, detail.search);
+  const result = data(75);
+  result.hostName = 'Host 0';
+  result.view.hosts = [];
+  result.page = null;
+  host.respond(0, result);
+  await flush();
+  assert.equal(host.elements['availability-title'].textContent, 'Disponibilidade · Host 0');
+  assert.equal(host.elements.technical.textContent, '75,00%');
+  assert.equal(host.elements['availability-hosts'].children.length, 0);
+
+  host.elements.period.value = '60';
+  host.elements.period.emit('change');
+  assert.match(host.requests[1].url, /minutes=60&hostId=0$/);
+});

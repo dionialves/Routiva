@@ -15,6 +15,7 @@
     try { localStorage.setItem(periodStorageKey, recentPeriod); } catch {}
   }
   savePeriod();
+  const host = params.get('hostId')?.trim() || '';
   const group = params.get('groupId')?.trim() || '';
   let page=Math.max(1,Number(params.get('page'))||1), sort=params.get('sort')||'name', direction=params.get('direction')==='desc'?'desc':'asc';
   const groupTable = main.dataset.groupTable === 'true';
@@ -108,12 +109,17 @@
     }
     return request;
   }
-  function groupAvailabilityUrl(id) {
+  function availabilityUrl(scope, id) {
     const request = periodQuery();
-    request.set('groupId', id);
+    request.set(scope, id);
     return '/disponibilidade?' + request;
   }
   function query() {
+    if (host) {
+      const request = periodQuery();
+      request.set('hostId', host);
+      return request;
+    }
     const request = new URLSearchParams({minutes:recentPeriod,groupId:group,page:String(page),sort,direction});
     if (hostSearch) request.set('q', hostSearch.value);
     if (range) {
@@ -146,27 +152,33 @@
     $('collection-state').dataset.state=state==='RECEBENDO'?'normal':state==='PARCIAL'||state==='ATRASADO'||state==='PROCESSANDO'?'warning':'neutral';
     $('availability-status').textContent=stale?'A agregação dos indicadores está atrasada.':r.evaluatedAt?'':'Carregando indicadores…';
     chart.update(r); performanceChart.update(r);
-    AvailabilityView.table(data, groupTable ? groupAvailabilityUrl : null);
-    page=data.page.number;
-    TablePagination.render('availability-pagination', page, data.page.size, data.page.total, target => {
-      page = target; url(); refresh();
-    });
+    if (!host) {
+      AvailabilityView.table(data,
+        groupTable ? id => availabilityUrl('groupId', id) : null,
+        groupTable ? null : id => availabilityUrl('hostId', id));
+      page = data.page.number;
+      TablePagination.render('availability-pagination', page, data.page.size, data.page.total, target => {
+        page = target; url(); refresh();
+      });
+    }
     loading(r.evaluatedAt==null);
   }
   async function refresh(reset=false) {
     clearTimeout(timer); clearTimeout(searchTimer); controller?.abort(); controller=new AbortController(); const active=controller, current=++generation;
     $('retry').hidden=true;
-    if(reset) {$('collection-state').textContent='Aguardando indicadores';$('collection-state').dataset.state='neutral';$('last-measurement').textContent='Última medição: —';data=null;chart.clear();performanceChart.clear('Carregando período…');AvailabilityView.reset();AvailabilityView.times(null);loading(true);for(const key of ['operational','technical','loss','latency']) $(key).textContent='—';}
+    if(reset) {$('collection-state').textContent='Aguardando indicadores';$('collection-state').dataset.state='neutral';$('last-measurement').textContent='Última medição: —';data=null;chart.clear();performanceChart.clear('Carregando período…');if (!host) AvailabilityView.reset();AvailabilityView.times(null);loading(true);for(const key of ['operational','technical','loss','latency']) $(key).textContent='—';}
     if(!data) {$('availability-status').textContent='Carregando indicadores…';loading(true);}
-    globalThis.TableState?.loading('availability-hosts');
+    if (!host) globalThis.TableState?.loading('availability-hosts');
     const timeout=setTimeout(()=>active.abort(),range ? 30000 : 9000);
     try {
       const request = query();
       if (groupTable) request.set('groupTable', 'true');
       const response=await fetch('/api/availability/dashboard?'+request,{signal:active.signal,cache:'no-store'});
-      if(!response.ok) throw new Error(response.status===400?'Período ou agrupamento inválido.':response.status===404?'Grupo indisponível. Selecione outro grupo.':'Não foi possível atualizar os indicadores.');
+      if(!response.ok) throw new Error(response.status===400?'Período ou agrupamento inválido.':response.status===404?(host ? 'Host indisponível.' : 'Grupo indisponível. Selecione outro grupo.'):'Não foi possível atualizar os indicadores.');
       const result=await response.json();if(current!==generation || brush.drag)return;
-      if (groupTable) syncGroupPicker(result.groups);
+      if (host) {
+        if (result.hostName) $('availability-title').textContent = `Disponibilidade · ${result.hostName}`;
+      } else if (groupTable) syncGroupPicker(result.groups);
       else if (group) {
         const name = result.groups?.find(item => item.id === group)?.name;
         if (name) $('availability-title').textContent = `Disponibilidade · ${name}`;
@@ -174,11 +186,11 @@
       if (result.view) {
         data = result;
         render();
-        globalThis.TableState?.done('availability-hosts');
+        if (!host) globalThis.TableState?.done('availability-hosts');
       } else {loading(true);$('collection-state').textContent='Carregando indicadores';$('availability-status').textContent='Carregando a primeira versão dos indicadores…';}
     } catch(error) {
       if(current!==generation)return;
-      globalThis.TableState?.error('availability-hosts', error.message);
+      if (!host) globalThis.TableState?.error('availability-hosts', error.message);
       loading(false);$('retry').hidden=false;
       $('availability-status').textContent=(error.name==='AbortError'?'A consulta demorou mais que o esperado.':error.message)+(data?' Exibindo os últimos dados recebidos.':'');
       $('collection-state').textContent='Estado da coleta indisponível';$('collection-state').dataset.state='neutral';

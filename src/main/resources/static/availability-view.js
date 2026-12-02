@@ -39,9 +39,10 @@ window.AvailabilityView = (() => {
     FALHA_COLETA:['Falha na coleta','neutral'], ATRASADO:['Coleta atrasada','warning']
   };
   let tableVersion;
-  function table(data, groupUrl) {
+  function table(data, groupUrl, hostUrl) {
     const {view, page} = data;
-    const fingerprint = JSON.stringify([view.hosts, page, groupUrl && view.hosts.map(row => groupUrl(row.id))]);
+    const availabilityUrlFor = groupUrl || hostUrl;
+    const fingerprint = JSON.stringify([view.hosts, page, availabilityUrlFor && view.hosts.map(row => availabilityUrlFor(row.id))]);
     if (fingerprint === tableVersion) return;
     tableVersion = fingerprint;
     const fragment = document.createDocumentFragment();
@@ -63,7 +64,12 @@ window.AvailabilityView = (() => {
         ip.className = 'sr-only';
         ip.textContent = row.ip || 'Sem IP';
         th.append(ip);
-        window.HostMenu.attach(name, th, { ip: row.ip, hostId: row.id, groupUrl: row.groups?.[0]?.id ? `/diagnostico/grupos/${encodeURIComponent(row.groups[0].id)}` : null });
+        window.HostMenu.attach(name, th, {
+          ip: row.ip,
+          hostId: row.id,
+          groupUrl: row.groups?.[0]?.id ? `/diagnostico/grupos/${encodeURIComponent(row.groups[0].id)}` : null,
+          availabilityUrl: hostUrl?.(row.id)
+        });
         const group = document.createElement('td'), groupText = document.createElement('span');
         groupText.textContent = (row.groups || []).map(g => g.name).join(', ') || 'Sem grupo';
         groupText.className = 'host-groups-text';

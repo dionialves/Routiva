@@ -17,8 +17,10 @@ public class DashboardController {
     }
 
     @GetMapping("/disponibilidade")
-    public String availability(@RequestParam(defaultValue = "") String groupId, Model model) {
-        model.addAttribute("groupTable", groupId.isBlank());
+    public String availability(@RequestParam(defaultValue = "") String groupId,
+        @RequestParam(defaultValue = "") String hostId, Model model) {
+        model.addAttribute("hostView", !hostId.isBlank());
+        model.addAttribute("groupTable", hostId.isBlank() && groupId.isBlank());
         return "availability";
     }
 }
