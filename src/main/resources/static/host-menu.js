@@ -31,7 +31,7 @@ window.HostMenu = (() => {
   }
 
   function attach(link, container, {
-    ip, groupUrl, fallbackUrl = groupUrl, hostId, groupId, canConfigure = true, onSubmap, onOpen
+    ip, groupUrl, fallbackUrl = groupUrl, hostId, groupId, canConfigure = true, onSubmap, onOpen, availabilityUrl
   } = {}) {
     const menu = document.createElement('div');
     menu.className = 'host-action-menu equipment-action-menu';
@@ -58,6 +58,7 @@ window.HostMenu = (() => {
       inventory: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
       settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>',
       map: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15m6-12v15"/>',
+      alert: '<use href="/icons.svg#alert"></use>',
       pulse: '<path d="M2 12h5l3-9 4 18 3-9h5"/>'
     };
     function action(group, label, href, icon, handler) {
@@ -80,12 +81,18 @@ window.HostMenu = (() => {
       return item;
     }
     if (groupId) {
-      const group = section('Grupo de hosts');
-      action(group, 'Incidentes', `/incidentes?groupId=${encodeURIComponent(groupId)}`, 'pulse');
-      action(group, 'Hosts do Grupo', `/diagnostico/grupos/${encodeURIComponent(groupId)}`, 'inventory');
-      const submap = action(group, 'Submapa', null, 'map', onSubmap);
-      submap.disabled = !onSubmap;
-      if (!onSubmap) submap.title = 'Nenhum submapa configurado.';
+      const group = section(availabilityUrl ? 'Grupo de Host' : 'Grupo de hosts');
+      if (availabilityUrl) action(group, 'Disponibilidade', availabilityUrl, 'pulse');
+      action(group, 'Incidentes', `/incidentes?groupId=${encodeURIComponent(groupId)}`, 'alert');
+      action(group, availabilityUrl ? 'Abrir Grupo' : 'Hosts do Grupo',
+        `/diagnostico/grupos/${encodeURIComponent(groupId)}`, 'inventory');
+      if (availabilityUrl) {
+        action(group, 'Configurações', null, 'settings').disabled = true;
+      } else {
+        const submap = action(group, 'Submapa', null, 'map', onSubmap);
+        submap.disabled = !onSubmap;
+        if (!onSubmap) submap.title = 'Nenhum submapa configurado.';
+      }
     } else {
       const access = section('Acesso');
       const url = winboxUrl(ip);

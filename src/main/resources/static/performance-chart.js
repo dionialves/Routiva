@@ -13,7 +13,7 @@
       Object.assign(this, { container, key, unit, color });
       this.index = 0;
       if (typeof ResizeObserver !== 'undefined') {
-        this.observer = new ResizeObserver(() => { if (this.report) this.draw(); });
+        this.observer = new ResizeObserver(() => { if (this.report && !this.brush?.drag) this.draw(); });
         this.observer.observe(container);
       }
     }
@@ -23,7 +23,7 @@
     }
     draw() {
       const report = this.report, { container, key, unit, color } = this;
-      if (!report?.series.some(p => p.metrics.latency != null || p.metrics.loss != null)) { this.clear(); return; }
+      if (!report?.series.length || (!this.brush && !report.series.some(p => p.metrics.latency != null || p.metrics.loss != null))) { this.clear(); return; }
       container.replaceChildren();
       const ns = 'http://www.w3.org/2000/svg';
       const svg = document.createElementNS(ns, 'svg');
@@ -90,6 +90,7 @@
         }
       });
       container.append(svg,tooltip);
+      this.brush?.attach(container, svg, report, {left, right, top: 24, bottom}, hide);
     }
   }
   window.PerformanceChart = MetricChart;

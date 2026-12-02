@@ -1,7 +1,9 @@
 package br.com.scriptping.availability;
 
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 @Controller
 public class DashboardController {
@@ -15,7 +17,8 @@ public class DashboardController {
     }
 
     @GetMapping("/disponibilidade")
-    public String availability() {
+    public String availability(@RequestParam(defaultValue = "") String groupId, Model model) {
+        model.addAttribute("groupTable", groupId.isBlank());
         return "availability";
     }
 }

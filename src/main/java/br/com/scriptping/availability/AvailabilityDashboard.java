@@ -7,7 +7,7 @@ import java.util.*;
 import org.springframework.stereotype.Service;
 import static br.com.scriptping.availability.HostAvailabilityService.*;
 
-/** Selection is served exclusively from the published in-memory generation. */
+/** Dashboard queries share the inventory from the published generation. */
 @Service
 public class AvailabilityDashboard {
     static final List<Integer> MINUTES=java.util.stream.Stream.concat(AvailabilityPeriod.OPTIONS.stream().map(AvailabilityPeriod::minutes), java.util.stream.Stream.of(480)).toList();
@@ -15,7 +15,54 @@ public class AvailabilityDashboard {
     public record Row(String id,String name,Metrics metrics,String ip,List<Host.Group> groups,
         String status,boolean fresh,boolean collectorHealthy) {}
     public record View(Report report,List<Row> hosts) {}
-    public record Result(List<Host.Group> groups,View view) {}
+    public record Result(List<Host.Group> groups, View view, List<Row> groupRows) {
+        public Result(List<Host.Group> groups, View view) { this(groups, view, List.of()); }
+    }
+
+    static final class GroupRows {
+        private static final class Total {
+            String name;
+            AvailabilitySnapshot.Observation observation = AvailabilitySnapshot.Observation.EMPTY;
+            int severity;
+        }
+
+        private final Map<String, Total> groups = new LinkedHashMap<>();
+
+        void add(Host host, AvailabilitySnapshot.Observation observation, String status) {
+            var memberships = new HashSet<String>();
+            for (var group : host.groups()) {
+                if (!memberships.add(group.id())) continue;
+                var total = groups.computeIfAbsent(group.id(), ignored -> new Total());
+                total.name = group.name();
+                if (host.acknowledgedIcmpProblem()) continue;
+                total.observation = total.observation.plus(observation);
+                total.severity = Math.max(total.severity, switch (status) {
+                    case "CRITICO" -> 2;
+                    case "DEGRADADO" -> 1;
+                    default -> 0;
+                });
+            }
+        }
+
+        List<Row> rows() {
+            return groups.entrySet().stream().map(entry -> {
+                var total = entry.getValue();
+                var metrics = total.observation.metrics();
+                String status = metrics.total() == 0 ? "SEM_DADOS"
+                    : total.severity == 2 ? "CRITICO" : total.severity == 1 ? "DEGRADADO" : "NORMAL";
+                return new Row(entry.getKey(), total.name, metrics, null, List.of(), status, false, false);
+            }).toList();
+        }
+    }
     public AvailabilityDashboard(AvailabilitySnapshotCache cache) { this.cache=cache; }
     public Result query(int minutes,String groupId) { return cache.query(minutes, groupId); }
+    Result query(int minutes, String groupId, boolean groupTable) {
+        return cache.query(minutes, groupId, groupTable);
+    }
+    Result historical(int minutes, String groupId, Long from, Long to, Integer bucket) {
+        return historical(minutes, groupId, from, to, bucket, false);
+    }
+    Result historical(int minutes, String groupId, Long from, Long to, Integer bucket, boolean groupTable) {
+        return cache.historical(minutes, groupId, from, to, bucket, groupTable);
+    }
 }

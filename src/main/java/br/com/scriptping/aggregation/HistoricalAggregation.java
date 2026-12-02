@@ -134,7 +134,14 @@ final class HistoricalAggregation {
         List<br.com.scriptping.availability.AvailabilityPeriod.Interval> intervals,
         List<Host> hosts, boolean accelerated) {
         var result = new ArrayList<MinuteAggregationService.HistoricalBucket>();
-        if (hosts.isEmpty() || intervals.isEmpty()) return result;
+        visitBuckets(intervals, hosts, accelerated, result::add);
+        return result;
+    }
+
+    void visitBuckets(List<br.com.scriptping.availability.AvailabilityPeriod.Interval> intervals,
+        List<Host> hosts, boolean accelerated,
+        java.util.function.Consumer<MinuteAggregationService.HistoricalBucket> consumer) {
+        if (hosts.isEmpty() || intervals.isEmpty()) return;
         var segments = new ArrayList<Segment>();
         for (int index = 0; index < intervals.size(); index++) {
             var interval = intervals.get(index);
@@ -172,13 +179,17 @@ final class HistoricalAggregation {
                 + " AND " + time + "<" + selected.stream().mapToLong(Segment::to).max().orElseThrow()
                 + " AND (" + ranges + ")" + (resolution == 60_000L ? "" : " AND resolution=" + resolution)
                 + " AND (" + filter + ")) selected GROUP BY interval_id,host_id,target";
-            jdbc.query(sql, rs -> {
+            jdbc.query(connection -> {
+                var statement = connection.prepareStatement(sql);
+                statement.setFetchSize(2048);
+                for (int i = 0; i < args.size(); i++) statement.setObject(i + 1, args.get(i));
+                return statement;
+            }, rs -> {
                 var summary = new Summary(rs.getString(2), rs.getString(3), 0, rs.getLong(4),
                     rs.getLong(5), rs.getLong(6), rs.getLong(7), rs.getLong(8), rs.getDouble(9), rs.getLong(10));
-                result.add(new MinuteAggregationService.HistoricalBucket(rs.getInt(1), summary, rs.getLong(11)));
-            }, args.toArray());
+                consumer.accept(new MinuteAggregationService.HistoricalBucket(rs.getInt(1), summary, rs.getLong(11)));
+            });
         }
-        return result;
     }
 
     private String hostFilter(List<Host> hosts, List<Object> args) {

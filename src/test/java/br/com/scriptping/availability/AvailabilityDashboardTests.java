@@ -42,4 +42,33 @@ class AvailabilityDashboardTests extends MinuteTestSupport {
         assertThat(found.collectionStatus()).isEqualTo("SEM_DADOS");
         assertThat(controller.data(5,"").getHeaders().getCacheControl()).isEqualTo("no-store");
     }
+    @Test void historicalRangeClipsEdgesAndUpdatesHostMetrics() {
+        long from = end - 12 * 60_000;
+        long to = end - 60_000;
+        insert(from - 1, 4.0, null);
+        insert(from + 1, 10.0, null);
+        insert(from + 2, 30.0, null);
+        insert(from + 3, null, "Tempo esgotado");
+        insert(to, 4.0, null);
+        drain(50);
+        var view = queries.historical(List.of(host), from, to, new AvailabilityPeriod(11, "", 5, 0));
+        var report = view.report();
+        assertThat(report.from()).isEqualTo(from);
+        assertThat(report.to()).isEqualTo(to);
+        assertThat(report.total().total()).isEqualTo(3);
+        assertThat(report.total().latency()).isEqualTo(20);
+        assertThat(report.series().getFirst().partial()).isTrue();
+        assertThat(report.series().getLast().metrics().technical()).isNull();
+        assertThat(report.observedMillis()).isEqualTo(60_000);
+        var dashboard = mock(AvailabilityDashboard.class);
+        when(dashboard.historical(5, "g", from, to, 5))
+            .thenReturn(new AvailabilityDashboard.Result(host.groups(), view));
+        var response = new AvailabilityDashboardController(dashboard)
+            .dashboard(5, "g", host.name(), "name", "asc", 1, from, to, 5).getBody();
+        assertThat(response.view().hosts()).singleElement().satisfies(row -> {
+            assertThat(row.id()).isEqualTo(host.id());
+            assertThat(row.groups()).isEqualTo(host.groups());
+            assertThat(row.metrics()).isEqualTo(report.total());
+        });
+    }
 }

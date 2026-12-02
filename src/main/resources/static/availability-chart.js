@@ -55,13 +55,103 @@
     if (cursor < to) area += band(cursor, to);
     return area;
   }
+  class RangeBrush {
+    constructor(commit) {
+      this.date = new Intl.DateTimeFormat('pt-BR', {
+        timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit',
+        hour: '2-digit', minute: '2-digit'
+      });
+      this.commit = commit;
+      this.bands = new Map();
+    }
+
+    attach(container, svg, report, bounds, hide) {
+      const {left, right, top, bottom} = bounds;
+      const x = (at) => left + (at - report.from) / (report.to - report.from) * (right - left);
+      const band = document.createElementNS(NS, 'rect');
+      band.setAttribute('class', 'availability-range-brush');
+      band.setAttribute('y', top);
+      band.setAttribute('height', bottom - top);
+      band.setAttribute('visibility', 'hidden');
+      const label = document.createElementNS(NS, 'text');
+      label.setAttribute('class', 'availability-range-brush-label');
+      label.setAttribute('x', (left + right) / 2);
+      label.setAttribute('y', top + 16);
+      svg.append(band, label);
+      svg.classList.add('availability-brush-target');
+      this.bands.set(container, {band, label, x, report, hide});
+
+      const position = (event) => {
+        const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+        return point;
+      };
+      const toTime = (px) => Math.min(report.to, Math.max(report.from, Math.round(
+        (report.from + (px - left) / (right - left) * (report.to - report.from)) / 60000) * 60000));
+      const active = (event) => this.drag?.svg === svg && this.drag.id === event.pointerId;
+      svg.addEventListener('pointerdown', (event) => {
+        if (this.drag || !event.isPrimary || event.button !== 0 || event.pointerType === 'touch') return;
+        const {x: px, y: py} = position(event);
+        if (px < left || px > right || py < top || py > bottom) return;
+        this.drag = {svg, id: event.pointerId, start: toTime(px), clientX: event.clientX};
+        svg.setPointerCapture(event.pointerId);
+      });
+      const range = (event) => [this.drag.start, toTime(position(event).x)].sort((a, b) => a - b);
+      svg.addEventListener('pointermove', (event) => {
+        if (!active(event) || Math.abs(event.clientX - this.drag.clientX) < 5 && !this.drag.moved) return;
+        this.drag.moved = true;
+        event.stopImmediatePropagation();
+        this.paint(range(event));
+      }, true);
+      svg.addEventListener('pointerup', (event) => {
+        if (!active(event)) return;
+        const selected = this.drag.moved ? range(event) : null;
+        this.cancel();
+        if (selected && selected[0] < selected[1]) this.commit(...selected);
+      });
+      for (const type of ['pointercancel', 'lostpointercapture']) {
+        svg.addEventListener(type, (event) => { if (active(event)) this.cancel(); });
+      }
+      svg.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && this.drag?.svg === svg) {
+          event.stopPropagation();
+          this.cancel();
+        }
+      });
+    }
+
+    paint(range) {
+      for (const {band, label, x, report, hide} of this.bands.values()) {
+        if (!band.isConnected) continue;
+        const from = range && Math.max(report.from, range[0]);
+        const to = range && Math.min(report.to, range[1]);
+        if (range && from < to) {
+          hide();
+          band.setAttribute('x', x(from));
+          band.setAttribute('width', x(to) - x(from));
+          band.setAttribute('visibility', 'visible');
+          label.textContent = this.date.format(from) + ' – ' + this.date.format(to);
+        } else {
+          band.setAttribute('visibility', 'hidden');
+          label.textContent = '';
+        }
+      }
+    }
+
+    cancel() {
+      if (!this.drag) return;
+      const {svg, id} = this.drag;
+      this.drag = null;
+      if (svg.hasPointerCapture(id)) svg.releasePointerCapture(id);
+      this.paint(null);
+    }
+  }
   class Chart {
     constructor(container, select) {
       this.container = container; this.select = select; this.report = null; this.index = null;
       select?.addEventListener('change', () => { this.index = null; this.selection = null; this.draw(); });
       this.observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
         const width = Math.round(container.getBoundingClientRect().width);
-        if (this.report && width !== this.width) this.draw();
+        if (this.report && !this.brush?.drag && width !== this.width) this.draw();
       });
       this.observer?.observe(container);
     }
@@ -190,6 +280,7 @@
           Math.max(0, Math.min(points.length - 1, (this.index ?? -1) + (event.key === 'ArrowLeft' ? -1 : 1)));
         show(index);
       });
+      this.brush?.attach(container, svg, report, {left, right, top, bottom}, hide);
       if (this.selection) {
         const selected = this.selection;
         const index = points.findIndex(p => p.from <= selected.at && p.to > selected.at);
@@ -197,6 +288,6 @@
       }
     }
   }
-  root.AvailabilityChart = { Chart, aggregate, paths, missingArea };
+  root.AvailabilityChart = { Chart, RangeBrush, aggregate, paths, missingArea };
   if (typeof module !== 'undefined') module.exports = root.AvailabilityChart;
 })(typeof window === 'undefined' ? globalThis : window);

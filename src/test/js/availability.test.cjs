@@ -4,13 +4,16 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const source = fs.readFileSync(require('node:path').join(__dirname, '../../main/resources/static/availability.js'), 'utf8');
-function surface(search = '') {
+function surface(search = '', groupTable = false) {
   class Element {
-    constructor(text = '', value = '') { this.textContent = text; this.value = value; this.children = []; this.listeners = {}; this.dataset = {}; this.style = {}; this.classList={toggle(){},contains(){return false;}}; }
+    constructor(text = '', value = '') { this.textContent = text; this.value = value; this.children = []; this.listeners = {}; this.dataset = {}; this.style = {}; this.classList={add(){},toggle(){},contains(){return false;}}; }
     get options() { return this._options || this.children; }
+    get selectedOptions() { return this.options.filter(option => option.selected); }
     set options(value) { this._options = value; }
     append(...items) { this.children.push(...items); }
-    add(item) { this.append(item); }
+    focus() {}
+    add(item) { this.options.push(item); }
+    dispatchEvent(event) { this.emit(event.type); }
     replaceChildren(...items) { this.children = items; }
     setAttribute(key, value) { this[key] = value; }
     getBoundingClientRect() { return {width:600,left:0}; }
@@ -18,19 +21,29 @@ function surface(search = '') {
     emit(name) { this.listeners[name]?.({preventDefault() {}}); }
   }
   const elements = new Proxy({}, {get(target, key) { return target[key] ||= new Element(); }});
+  elements['.availability-page'].dataset.groupTable = String(groupTable);
   elements.period.options = ['5','15','30','60','180','360','720','1440','2880','10080','43200','129600','259200','525600','1051200'].map(value=>({value}));
   const requests = [], timers = new Map(); let serial = 0;
   const location = {search, pathname:'/disponibilidade', href: 'http://localhost/disponibilidade' + search};
-  const context = {document: {createTextNode:text=>text,body:new Element(),addEventListener(){},createDocumentFragment:()=>new Element(),getElementById: id => elements[id], querySelector: id => elements[id], querySelectorAll: () => [], createElement: tagName => Object.assign(new Element(), {tagName}), createElementNS: () => new Element()}, location, history: {replaceState(a,b,url) { location.href = String(url); }}, URL, URLSearchParams, AbortController, Date, Option: Element, AppIcon:()=>new Element(), AvailabilityChart: { paths:require('../../main/resources/static/availability-chart.js').paths, Chart: class { update() {} clear() {} } },
+  const context = {document: {createTextNode:text=>text,body:new Element(),addEventListener(){},createDocumentFragment:()=>new Element(),getElementById: id => elements[id], querySelector: id => elements[id], querySelectorAll: () => [], createElement: tagName => Object.assign(new Element(), {tagName}), createElementNS: () => new Element()}, location, history: {replaceState(a,b,url) { location.href = String(url); }}, URL, URLSearchParams, AbortController, Date, Event, Option: class extends Element { constructor(text, value, defaultSelected, selected) { super(text, value); this.selected = !!selected; } }, AppIcon:()=>new Element(),
     setTimeout(fn, ms) { timers.set(++serial, {fn, ms}); return serial; }, clearTimeout(id) { timers.delete(id); },
     fetch(url, options) { return new Promise((resolve, reject) => {requests.push({url, resolve, reject, options});}); }
   };
   installPagination(context, elements, {'availability-pagination': ['hosts', 'previous', 'page-status', 'next']});
-  context.window=context;vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../../main/resources/static/availability-view.js'),'utf8'),context);
+  context.window = context;
+  let pickerChange;
+  context.setupMultiPicker = (kind, select, label, onChange) => {
+    pickerChange = onChange;
+    return {dispose() {}};
+  };
+  vm.runInNewContext(fs.readFileSync('src/main/resources/static/availability-chart.js', 'utf8'), context);
+  let chart;
+  context.AvailabilityChart.Chart = class { constructor() { chart = this; } update() {} clear() {} };
+  vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../../main/resources/static/availability-view.js'),'utf8'),context);
   vm.runInNewContext(require('node:fs').readFileSync('src/main/resources/static/host-menu.js', 'utf8'), context);
   vm.runInNewContext(fs.readFileSync('src/main/resources/static/performance-chart.js', 'utf8'), context);
   vm.runInNewContext(source,context);
-  return {elements, requests, timers, location, respond(i, body, status = 200) {requests[i].resolve({ok: status === 200, status, json: async () => body});}};
+  return {elements, requests, timers, location, chart, changeGroupSelection: () => pickerChange(), respond(i, body, status = 200) {requests[i].resolve({ok: status === 200, status, json: async () => body});}};
 }
 const flush = () => new Promise(resolve => setImmediate(resolve));
 function data(technical = 99) {
@@ -50,7 +63,9 @@ test('defaults to 48 hours and all hosts; renders cards and paginates without ch
   assert.ok([...ui.timers.values()].some(t => t.ms === 10000));
 });
 test('filter changes abort old requests and discard stale responses', async () => {
-  const ui = surface(); ui.elements.period.value = '5'; ui.elements.group.value = 'g1'; ui.elements.group.emit('change');
+  const ui = surface('?groupId=g1');
+  ui.elements.period.value = '5';
+  ui.elements.period.emit('change');
   assert.equal(ui.requests[0].options.signal.aborted, true);
   assert.match(ui.requests[1].url, /minutes=5&groupId=g1/);
   ui.respond(1, data(80)); await flush(); ui.respond(0, data(100)); await flush();
@@ -133,15 +148,13 @@ test('internal gaps and collection errors are excluded; lost pings count as cove
   assert.equal(ui.elements['technical-unavailable'].textContent, '1 min');
 });
 
-test('minute aggregation hides date captions and preserves pending backlog warning', async () => {
+test('minute aggregation preserves pending backlog status', async () => {
   const ui=surface(), payload=data();
   payload.view.report.load.phase='CATCHING_UP';
   payload.view.report.to=Math.floor(Date.now()/60000)*60000;
   ui.respond(0,payload);await flush();
   assert.equal(ui.elements['collection-state'].textContent,'Processando histórico pendente');
   assert.equal(ui.elements['availability-status'].textContent, '');
-  assert.equal(ui.elements['availability-range'].textContent, '');
-  assert.match(ui.elements['availability-coverage'].textContent,/dados ainda são parciais/);
 });
 
 test('normal minute aggregation interval is not treated as an outdated ten-second publication', async () => {
@@ -183,20 +196,111 @@ test('a late failed request cannot overwrite the successful current filter', asy
   r.from=r.to-365*86400000;
   r.series=[{from:r.from,to:r.to,metrics:r.total}];
   ui.respond(0,payload); await flush();
-  assert.equal(ui.elements['chart-granularity'].children[0].textContent,'Agrupamento: Mensal');
   assert.equal(ui.elements['technical-available'].textContent,'1 min');
   assert.equal(ui.elements['technical-unavailable'].textContent,'1 min');
  });
 
-test('inventory leaves groups unchecked by default and restores explicit selections', async () => {
-  for (const [query, selected] of [['', false], ['?groupId=g1', true]]) {
-    const ui = surface(query);
-    ui.respond(0, data());
-    await flush();
-    assert.equal(ui.elements.group.options.find(option => option.value === 'g1').selected, selected);
-    ui.elements.group.multiple = true;
-    ui.elements.group.selectedOptions = [];
-    ui.elements.group.emit('change');
-    assert.equal(new URLSearchParams(ui.requests[1].url.split('?')[1]).get('groupId'), '');
-  }
+test('chart selection shows Personalizado and recent presets remain available', async () => {
+  const ui = surface();
+  const report = data();
+  ui.respond(0, report);
+  await flush();
+  ui.chart.brush.commit(Date.parse('2025-11-04T21:00:00Z'), Date.parse('2025-11-05T01:00:00Z'));
+  assert.equal(ui.elements.period.value, 'custom');
+  const custom = ui.elements.period.options.find(option => option.value === 'custom');
+  assert.equal(custom.textContent, 'Personalizado');
+  assert.equal(ui.elements['period-from'].value, '2025-11-04T18:00');
+  assert.equal(ui.elements['period-to'].value, '2025-11-04T22:00');
+  assert.equal(ui.elements.period.options.length, 16);
+  const params = index => new URL(ui.requests[index].url, 'http://localhost').searchParams;
+  assert.equal(params(1).get('from'), String(Date.parse('2025-11-04T21:00:00Z')));
+  assert.equal(params(1).get('to'), String(Date.parse('2025-11-05T01:00:00Z')));
+  assert.equal(params(1).has('bucket'), false);
+  ui.elements.period.value = '720';
+  ui.elements.period.emit('change');
+  assert.equal(params(2).has('from'), false);
+  assert.equal(params(2).has('to'), false);
+  assert.equal(params(2).get('minutes'), '720');
+  assert.equal(params(2).has('bucket'), false);
+});
+
+test('chart selection updates metrics in the existing host table', async () => {
+  const ui = surface('?groupId=g1');
+  ui.respond(0, data(99));
+  await flush();
+  const table = ui.elements['availability-hosts'];
+  const technical = () => table.children[0].children[0].children[3].children[0].children.at(-1).textContent;
+  assert.equal(technical(), '99,00%');
+  const from = Date.parse('2025-11-04T21:00:00Z'), to = from + 4 * 3600000;
+  ui.chart.brush.commit(from, to);
+  const params = new URL(ui.requests[1].url, 'http://localhost').searchParams;
+  assert.equal(params.get('groupId'), 'g1');
+  assert.equal(params.get('from'), String(from));
+  assert.equal(params.get('to'), String(to));
+  ui.respond(1, data(80));
+  await flush();
+  assert.equal(technical(), '80,00%');
+});
+
+test('preset dates stay editable and applying them selects Personalizado', async () => {
+  const ui = surface();
+  const payload = data();
+  Object.assign(payload.view.report, {from: Date.parse('2025-11-03T21:00:00Z'), to: Date.parse('2025-11-05T01:00:00Z')});
+  ui.respond(0, payload);
+  await flush();
+  assert.equal(ui.elements['period-from'].value, '2025-11-03T18:00');
+  assert.equal(ui.elements['period-to'].value, '2025-11-04T22:00');
+  assert.equal(ui.requests.length, 1);
+  assert.equal(ui.elements['period-apply'].disabled, true);
+  ui.elements['period-to'].value = '2025-11-04T21:00';
+  ui.elements['period-to'].emit('input');
+  assert.equal(ui.elements['period-apply'].disabled, false);
+  ui.elements['period-to'].value = '2025-11-04T22:00';
+  ui.elements['period-to'].emit('input');
+  assert.equal(ui.elements['period-apply'].disabled, true);
+  ui.elements['period-from'].value = '2025-11-04T18:00';
+  ui.elements['period-to'].value = '2025-11-04T22:00';
+  ui.elements['period-from'].emit('input');
+  [...ui.timers.values()].find(timer => timer.ms === 10000).fn();
+  ui.respond(1, payload);
+  await flush();
+  assert.equal(ui.elements['period-from'].value, '2025-11-04T18:00');
+  assert.equal(ui.elements.period.value, '2880');
+  assert.equal(ui.elements['period-apply'].disabled, false);
+  ui.elements['.availability-filters'].emit('submit');
+  assert.equal(ui.elements.period.value, 'custom');
+  assert.equal(ui.elements['period-apply'].disabled, true);
+  const params = new URL(ui.requests[2].url, 'http://localhost').searchParams;
+  assert.equal(params.get('from'), String(Date.parse('2025-11-04T21:00:00Z')));
+  assert.equal(params.get('to'), String(Date.parse('2025-11-05T01:00:00Z')));
+});
+
+test('group table filters rows and links to the same historical period for a single group', async () => {
+  const to = Math.floor(Date.now() / 60000) * 60000;
+  const from = to - 3600000;
+  const ui = surface(`?from=${from}&to=${to}`, true);
+  assert.equal(new URL(ui.requests[0].url, 'http://localhost').searchParams.get('groupTable'), 'true');
+  const result = data();
+  result.view.hosts = [{id: 'g1', name: 'Grupo 1', metrics: result.view.report.total, status: 'NORMAL'}];
+  ui.respond(0, result);
+  await flush();
+
+  const cell = ui.elements['availability-hosts'].children[0].children[0].children[0];
+  const [link, menu] = cell.children;
+  const detail = new URL(link.href, 'http://localhost');
+  assert.equal(detail.searchParams.get('groupId'), 'g1');
+  assert.equal(detail.searchParams.get('from'), String(from));
+  assert.equal(detail.searchParams.get('to'), String(to));
+  const [title, ...items] = menu.children[0].children;
+  assert.equal(title.textContent, 'Grupo de Host');
+  assert.deepEqual(items.map(item => item.children[0].textContent),
+    ['Disponibilidade', 'Incidentes', 'Abrir Grupo', 'Configurações']);
+  assert.match(items[1].innerHTML, /href="\/icons\.svg#alert"/);
+  assert.equal(items[3].disabled, true);
+
+  ui.elements['incident-group'].options[0].selected = true;
+  ui.changeGroupSelection();
+  const filter = new URL(ui.requests[1].url, 'http://localhost').searchParams;
+  assert.equal(filter.get('tableGroups'), 'g1');
+  assert.equal(filter.get('groupId'), '');
 });

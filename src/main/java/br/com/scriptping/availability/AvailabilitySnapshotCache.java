@@ -12,7 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.web.server.ResponseStatusException;
 
-/** HTTP readers capture exactly one generation and never access storage or the builder. */
+/** Relative dashboard reads use a published generation. Custom history uses its inventory. */
 @Service
 public class AvailabilitySnapshotCache {
     private static final Logger LOG=LoggerFactory.getLogger("routiva.indicators");
@@ -79,6 +79,10 @@ public class AvailabilitySnapshotCache {
     }
 
     public AvailabilityDashboard.Result query(int minutes, String groupId) {
+        return query(minutes, groupId, false);
+    }
+
+    AvailabilityDashboard.Result query(int minutes, String groupId, boolean groupTable) {
         if (!AvailabilityDashboard.MINUTES.contains(minutes))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Período inválido");
         var generation=current;
@@ -100,7 +104,45 @@ public class AvailabilitySnapshotCache {
                 else if (generation.views.size()<128) generation.views.put(key, view);
             }
         }
-        return new AvailabilityDashboard.Result(generation.groups, view);
+        if (!groupTable) return new AvailabilityDashboard.Result(generation.groups, view);
+        var groups = new AvailabilityDashboard.GroupRows();
+        var period = generation.snapshot.periods().get(minutes);
+        for (var host : generation.snapshot.hosts()) {
+            if (!groupId.isEmpty() && host.groups().stream().noneMatch(g -> groupIds.contains(g.id()))) continue;
+            var hostPeriod = period.hosts().get(host.id());
+            groups.add(host, hostPeriod.total(), hostPeriod.status());
+        }
+        return new AvailabilityDashboard.Result(generation.groups, view, groups.rows());
+    }
+
+    AvailabilityDashboard.Result historical(int minutes, String groupId, Long from, Long to, Integer bucket,
+        boolean groupTable) {
+        var generation = current;
+        if (generation == null) return new AvailabilityDashboard.Result(List.of(), null);
+        var ids = new HashSet<>(Arrays.asList(groupId.split(",")));
+        if (ids.stream().anyMatch(id -> !id.isEmpty() && !id.equals("__none__")
+            && generation.groups.stream().noneMatch(g -> g.id().equals(id)))) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Grupo indisponível");
+        }
+        var hosts = generation.snapshot.hosts().stream().filter(h -> groupId.isEmpty()
+            || h.groups().stream().anyMatch(g -> ids.contains(g.id()))).toList();
+        long end = to == null ? generation.snapshot.to() : to;
+        long start = from == null ? AvailabilityPeriod.of(minutes).from(end) : from;
+        int duration = (int) ((end - start) / 60_000);
+        int automatic = AvailabilityPeriod.OPTIONS.stream().filter(p -> p.minutes() >= duration)
+            .findFirst().orElse(AvailabilityPeriod.of(1051200)).bucketMinutes();
+        int grouping = bucket == null ? automatic : bucket;
+        if (grouping > 0 && duration / grouping > 1500) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecione um agrupamento maior para este período");
+        }
+        var option = new AvailabilityPeriod(duration, "", grouping, 0);
+        var groups = groupTable ? new AvailabilityDashboard.GroupRows() : null;
+        var view = groupTable ? builder.historical(hosts, start, end, option, groups)
+            : builder.historical(hosts, start, end, option);
+        var activeIds = generation.snapshot.activeHostIds();
+        var activeRows = view.hosts().stream().filter(row -> activeIds.contains(row.id())).toList();
+        return new AvailabilityDashboard.Result(generation.groups, new AvailabilityDashboard.View(view.report(), activeRows),
+            groups == null ? List.of() : groups.rows());
     }
 
     public record GroupTotal(String id, String name, int hosts, HostAvailabilityService.Metrics metrics,

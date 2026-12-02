@@ -39,20 +39,39 @@ window.AvailabilityView = (() => {
     FALHA_COLETA:['Falha na coleta','neutral'], ATRASADO:['Coleta atrasada','warning']
   };
   let tableVersion;
-  function table(data) {
+  function table(data, groupUrl) {
     const {view, page} = data;
-    const fingerprint = JSON.stringify([view.hosts, page]);
+    const fingerprint = JSON.stringify([view.hosts, page, groupUrl && view.hosts.map(row => groupUrl(row.id))]);
     if (fingerprint === tableVersion) return;
     tableVersion = fingerprint;
     const fragment = document.createDocumentFragment();
     for (const row of view.hosts) {
-      const tr = document.createElement('tr'), th = document.createElement('th'), name = document.createElement('a'), ip = document.createElement('small');
-      th.scope = 'row'; name.className = 'availability-host-name'; name.textContent = row.name; name.title = `${row.name} · ${row.ip || 'Sem IP'}`; ip.className = 'sr-only'; ip.textContent = row.ip || 'Sem IP'; th.append(name,ip); tr.append(th);
-      window.HostMenu.attach(name, th, { ip: row.ip, hostId: row.id, groupUrl: row.groups?.[0]?.id ? `/diagnostico/grupos/${encodeURIComponent(row.groups[0].id)}` : null });
-      const group = document.createElement('td'), groupText = document.createElement('span');
-      groupText.textContent = (row.groups || []).map(g=>g.name).join(', ') || 'Sem grupo';
-      groupText.className = 'host-groups-text'; groupText.title = groupText.textContent;
-      group.className = 'host-groups'; group.append(groupText); tr.append(group);
+      const tr = document.createElement('tr'), th = document.createElement('th'), name = document.createElement('a');
+      th.scope = 'row';
+      name.textContent = row.name;
+      th.append(name);
+      tr.append(th);
+      if (groupUrl) {
+        const availabilityUrl = groupUrl(row.id);
+        name.className = 'system-table-link';
+        name.title = row.name;
+        window.HostMenu.attach(name, th, {groupId: row.id, availabilityUrl, fallbackUrl: availabilityUrl});
+      } else {
+        const ip = document.createElement('small');
+        name.className = 'availability-host-name';
+        name.title = `${row.name} · ${row.ip || 'Sem IP'}`;
+        ip.className = 'sr-only';
+        ip.textContent = row.ip || 'Sem IP';
+        th.append(ip);
+        window.HostMenu.attach(name, th, { ip: row.ip, hostId: row.id, groupUrl: row.groups?.[0]?.id ? `/diagnostico/grupos/${encodeURIComponent(row.groups[0].id)}` : null });
+        const group = document.createElement('td'), groupText = document.createElement('span');
+        groupText.textContent = (row.groups || []).map(g => g.name).join(', ') || 'Sem grupo';
+        groupText.className = 'host-groups-text';
+        groupText.title = groupText.textContent;
+        group.className = 'host-groups';
+        group.append(groupText);
+        tr.append(group);
+      }
       for (const key of ['operational','technical','loss','latency']) {
         const td = document.createElement('td'); td.className='availability-number';
         const wrap = document.createElement('div'); wrap.className='availability-percent';

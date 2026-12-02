@@ -147,6 +147,14 @@ class DashboardTests {
         assertThat(java.util.regex.Pattern.compile("<option\\s").matcher(options).results().count()).isEqualTo(15);
         assertThat(options).contains("value=\"1051200\">Últimos 2 anos</option>");
         assertThat(options).contains("value=\"2880\" selected=\"selected\"");
+        assertThat(html).contains("data-group-table=\"true\"", "id=\"incident-group-picker\"")
+            .doesNotContain("id=\"host-search\"", "data-sort=\"groups\"");
+
+        String groupHtml = mvc.perform(get("/disponibilidade").param("groupId", "pop"))
+            .andExpect(status().isOk()).andReturn().getResponse()
+            .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(groupHtml).contains("data-group-table=\"false\"", "id=\"host-search\"", "data-sort=\"groups\"")
+            .doesNotContain("id=\"incident-group-picker\"");
     }
 
     @Test

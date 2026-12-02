@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {aggregate, paths, Chart} = require('../../main/resources/static/availability-chart.js');
+const {aggregate, paths, Chart, RangeBrush} = require('../../main/resources/static/availability-chart.js');
 const point = (from, healthy, degraded, lost) => ({from, to: from + 60000, metrics: {healthy, degraded, lost}});
 test('weighted counts preserve operational criteria, chronological gaps and partial edges', () => {
   const report = {from: 30000, to: 930000, series: [point(30000, 1, 0, 0), point(60000, 0, 1, 8), point(900000, 2, 0, 0)]};
@@ -67,4 +67,42 @@ test('server calendar buckets preserve boundaries, gaps, partial flags and weigh
   assert.equal(points[0].technical,50);
   assert.equal(points[1].technical,null);
   assert.equal(points[1].to,report.to);
+});
+
+test('dragging backwards in one chart previews both and commits the same minute range once', () => {
+  const previous = {document: global.document, DOMPoint: global.DOMPoint};
+  global.document = {createElementNS: (ns, tag) => Object.assign(new Element(tag), {isConnected: true})};
+  global.DOMPoint = class {
+    constructor(x, y) { Object.assign(this, {x, y}); }
+    matrixTransform() { return this; }
+  };
+  try {
+    const commits = [];
+    const brush = new RangeBrush((...range) => commits.push(range));
+    const report = {from: 0, to: 600000};
+    const bounds = {left: 50, right: 150, top: 10, bottom: 50};
+    const chart = () => Object.assign(new Element('svg'), {
+      classList: {add() {}}, getScreenCTM: () => ({inverse() {}}),
+      setPointerCapture() {}, hasPointerCapture: () => true, releasePointerCapture() {}
+    });
+    const availability = chart(), performance = chart();
+    brush.attach({}, availability, report, bounds, () => {});
+    brush.attach({}, performance, report, bounds, () => {});
+    const event = clientX => ({clientX, clientY: 30, pointerId: 1, isPrimary: true,
+      button: 0, pointerType: 'mouse', stopImmediatePropagation() {}});
+    performance.listeners.pointerdown(event(130));
+    performance.listeners.pointermove(event(90));
+    assert.equal(availability.children[0].attributes.visibility, 'visible');
+    assert.equal(performance.children[0].attributes.width, 40);
+    assert.deepEqual(commits, []);
+    performance.listeners.pointerup(event(90));
+    assert.deepEqual(commits, [[240000, 480000]]);
+    assert.equal(availability.children[0].attributes.visibility, 'hidden');
+    performance.listeners.pointerdown(event(130));
+    performance.listeners.pointercancel(event(90));
+    performance.listeners.pointerup(event(90));
+    assert.equal(commits.length, 1);
+  } finally {
+    Object.assign(global, previous);
+  }
 });

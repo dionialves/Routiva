@@ -5,14 +5,16 @@ import br.com.scriptping.IpAddress;
 import br.com.scriptping.aggregation.MinuteAggregationService;
 import br.com.scriptping.aggregation.MinuteAggregationService.Key;
 import java.util.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.annotation.Isolation;
 import static br.com.scriptping.availability.AvailabilitySnapshot.*;
 import static br.com.scriptping.availability.HostAvailabilityService.*;
 
-/** Background-only builder: one consistent database snapshot for all periods and hosts. */
+/** Builds the published indicators and evaluates custom historical windows. */
 @Service
 public class PacketLossAnalysisService {
     private final MinuteAggregationService store;
@@ -112,6 +114,52 @@ public class PacketLossAnalysisService {
         }
         return new AvailabilitySnapshot(AvailabilitySnapshot.FORMAT, UUID.randomUUID().toString(), now,
             reference, load, hosts, periods);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public AvailabilityDashboard.View historical(List<Host> hosts, long from, long to, AvailabilityPeriod option) {
+        return historical(hosts, from, to, option, null);
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public AvailabilityDashboard.View historical(List<Host> hosts, long from, long to, AvailabilityPeriod option,
+        AvailabilityDashboard.GroupRows groups) {
+        var intervals = option.intervals(from, to);
+        if (intervals.size() > 1501) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecione um agrupamento maior para este período");
+        }
+        var participants = hosts.stream().filter(h -> !h.acknowledgedIcmpProblem()).toList();
+        var buckets = new Observation[intervals.size()];
+        Arrays.fill(buckets, Observation.EMPTY);
+        var totals = new HashMap<String, Observation>();
+        store.visitHistoricalBuckets(intervals, participants, store.historyReady(), bucket -> {
+            var s = bucket.summary();
+            var observation = new Observation(s.healthy(), s.degraded(), s.lost(), s.errors(),
+                s.sum(), s.last(), bucket.validHostMinutes());
+            totals.merge(s.host(), observation, Observation::plus);
+            buckets[bucket.index()] = buckets[bucket.index()].plus(observation);
+        });
+        var total = Observation.EMPTY;
+        var series = new ArrayList<Point>();
+        for (int i = 0; i < buckets.length; i++) {
+            var interval = intervals.get(i);
+            total = total.plus(buckets[i]);
+            series.add(new Point(interval.from(), interval.from(), interval.to(), interval.partial(),
+                false, buckets[i].metrics()));
+        }
+        var rows = hosts.stream().map(host -> {
+            var observation = totals.getOrDefault(host.id(), Observation.EMPTY);
+            var metrics = observation.metrics();
+            String status = host.acknowledgedIcmpProblem() ? "RECONHECIDO" : status(host, metrics);
+            if (groups != null) groups.add(host, observation, status);
+            return new AvailabilityDashboard.Row(host.id(), host.name(), metrics, host.ip(), host.groups(), status,
+                metrics.total() > 0, metrics.total() > 0);
+        }).toList();
+        long observed = participants.isEmpty() ? 0 : total.validMinutes() * 60_000L / participants.size();
+        var report = new Report(from, to, option.bucketMinutes() * 60_000L, total.metrics(),
+            List.copyOf(series), "", System.currentTimeMillis(), total.lastSampleAt(),
+            store.earliest(participants, to), null, option.grouping(), observed);
+        return new AvailabilityDashboard.View(report, rows);
     }
 
     private String status(Host host, Metrics metrics) {

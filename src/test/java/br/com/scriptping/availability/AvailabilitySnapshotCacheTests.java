@@ -91,6 +91,16 @@ class AvailabilitySnapshotCacheTests extends MinuteTestSupport {
         assertThat(response.page()).isEqualTo(new AvailabilityDashboardController.Page(1,1,1,2,20));
         assertThat(response.view().hosts().getFirst().id()).isEqualTo("b");
         assertThat(response.view().report().total().technical()).isEqualTo(50d);
+        var groupResponse = controller.dashboard(1440, "", "", "technical", "desc", 1,
+            null, null, null, true, "g").getBody();
+        assertThat(groupResponse.page()).isEqualTo(new AvailabilityDashboardController.Page(1, 1, 1, 2, 20));
+        assertThat(groupResponse.view().hosts()).extracting(AvailabilityDashboard.Row::id).containsExactly("g");
+        assertThat(groupResponse.view().hosts().getFirst().metrics().technical()).isEqualTo(100d);
+        assertThat(groupResponse.view().report().total().technical()).isEqualTo(50d);
+
+        var detail = controller.dashboard(1440, "g", "", "name", "asc", 1).getBody();
+        assertThat(detail.view().hosts()).extracting(AvailabilityDashboard.Row::id).containsExactly(host.id());
+        assertThat(detail.view().report().total().technical()).isEqualTo(100d);
         assertThat(new HostAvailabilityService(restored).report(host.id(),24).total().technical()).isEqualTo(100d);
         assertThatThrownBy(() -> restored.query(5, "missing")).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
         verifyNoInteractions(builder, repository, monitor);

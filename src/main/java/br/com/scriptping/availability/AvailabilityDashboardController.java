@@ -1,6 +1,10 @@
 package br.com.scriptping.availability;
 
 import br.com.scriptping.zabbix.Host;
+import java.text.Normalizer;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.*;
@@ -10,7 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class AvailabilityDashboardController {
     private final AvailabilityDashboard dashboard;
     public AvailabilityDashboardController(AvailabilityDashboard dashboard) { this.dashboard = dashboard; }
-    public record Response(java.util.List<Host.Group> groups, AvailabilityDashboard.View view) {}
+    public record Response(List<Host.Group> groups, AvailabilityDashboard.View view) {}
     @GetMapping("/api/availability")
     public ResponseEntity<Response> data(@RequestParam(defaultValue = "2880") int minutes,
         @RequestParam(defaultValue = "") String groupId) {
@@ -22,8 +26,18 @@ public class AvailabilityDashboardController {
     }
 
     public record Page(int number, int pages, int total, int selectedTotal, int size) {}
-    public record DashboardResponse(java.util.List<Host.Group> groups, AvailabilityDashboard.View view,
+    public record DashboardResponse(List<Host.Group> groups, AvailabilityDashboard.View view,
         Page page, String collectionStatus) {}
+
+    public ResponseEntity<DashboardResponse> dashboard(int minutes, String groupId, String q,
+        String sort, String direction, int page) {
+        return dashboard(minutes, groupId, q, sort, direction, page, null, null, null);
+    }
+
+    public ResponseEntity<DashboardResponse> dashboard(int minutes, String groupId, String q,
+        String sort, String direction, int page, Long from, Long to, Integer bucket) {
+        return dashboard(minutes, groupId, q, sort, direction, page, from, to, bucket, false, "");
+    }
 
     @GetMapping("/api/availability/dashboard")
     public ResponseEntity<DashboardResponse> dashboard(
@@ -32,40 +46,63 @@ public class AvailabilityDashboardController {
         @RequestParam(defaultValue = "") String q,
         @RequestParam(defaultValue = "name") String sort,
         @RequestParam(defaultValue = "asc") String direction,
-        @RequestParam(defaultValue = "1") int page) {
-        Response original = data(minutes, groupId).getBody();
-        var view = original.view();
+        @RequestParam(defaultValue = "1") int page,
+        @RequestParam(required = false) Long from,
+        @RequestParam(required = false) Long to,
+        @RequestParam(required = false) Integer bucket,
+        @RequestParam(defaultValue = "false") boolean groupTable,
+        @RequestParam(defaultValue = "") String tableGroups) {
+        if (!AvailabilityDashboard.MINUTES.contains(minutes) || (from == null) != (to == null)
+            || (from != null && (from < 0 || to <= from || from % 60_000 != 0 || to % 60_000 != 0
+                || to > System.currentTimeMillis() || to - from > 731L * 86_400_000))
+            || (bucket != null && !Set.of(0, 1, 5, 10, 15, 30, 60, 720, 1440, 2880).contains(bucket))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Período ou agrupamento inválido");
+        }
+        boolean historical = from != null || bucket != null;
+        AvailabilityDashboard.Result result;
+        if (groupTable) {
+            result = historical ? dashboard.historical(minutes, groupId, from, to, bucket, true)
+                : dashboard.query(minutes, groupId, true);
+        } else {
+            result = historical ? dashboard.historical(minutes, groupId, from, to, bucket)
+                : dashboard.query(minutes, groupId);
+        }
+        var view = result.view();
         if (view == null) return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-            .body(new DashboardResponse(original.groups(), null, new Page(1, 1, 0, 0, 20), "CARREGANDO"));
+            .body(new DashboardResponse(result.groups(), null, new Page(1, 1, 0, 0, 20), "CARREGANDO"));
         String query = normalize(q.strip());
-        var rows = view.hosts().stream().filter(r -> normalize(r.name() + " " + r.ip() + " " + r.id()).contains(query))
+        var candidates = groupTable ? result.groupRows() : view.hosts();
+        var selected = new HashSet<>(Arrays.asList(tableGroups.split(",")));
+        var rows = candidates.stream().filter(r -> groupTable
+                ? tableGroups.isEmpty() || selected.contains(r.id())
+                : normalize(r.name() + " " + r.ip() + " " + r.id()).contains(query))
             .sorted(comparator(sort, "desc".equals(direction))).toList();
         int pages = Math.max(1, (rows.size() + 19) / 20), number = Math.max(1, Math.min(page, pages));
         var subset = rows.subList((number - 1) * 20, Math.min(number * 20, rows.size()));
         String collection = view.hosts().isEmpty() ? "SEM_HOSTS"
             : view.hosts().stream().allMatch(r -> r.status().equals("SEM_DADOS") || r.status().equals("SEM_IP")) ? "SEM_DADOS"
             : view.hosts().stream().anyMatch(r -> !r.collectorHealthy() || !r.fresh()) ? "PARCIAL" : "RECEBENDO";
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new DashboardResponse(original.groups(),
-            new AvailabilityDashboard.View(view.report(), subset), new Page(number, pages, rows.size(), view.hosts().size(), 20), collection));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new DashboardResponse(result.groups(),
+            new AvailabilityDashboard.View(view.report(), subset), new Page(number, pages, rows.size(), candidates.size(), 20), collection));
     }
     private static String normalize(String value) {
-        return java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(java.util.Locale.ROOT);
+        return Normalizer.normalize(value, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
     }
-    private static java.util.Comparator<AvailabilityDashboard.Row> comparator(String sort, boolean descending) {
-        java.util.function.Function<AvailabilityDashboard.Row, String> text = switch (sort) {
-            case "groups" -> r -> r.groups().stream().map(Host.Group::name).sorted().collect(java.util.stream.Collectors.joining(", "));
+    private static Comparator<AvailabilityDashboard.Row> comparator(String sort, boolean descending) {
+        Function<AvailabilityDashboard.Row, String> text = switch (sort) {
+            case "groups" -> r -> r.groups().stream().map(Host.Group::name).sorted().collect(Collectors.joining(", "));
             case "status" -> AvailabilityDashboard.Row::status;
             default -> AvailabilityDashboard.Row::name;
         };
-        java.util.Comparator<AvailabilityDashboard.Row> order;
-        if (java.util.Set.of("operational", "technical", "loss", "latency").contains(sort)) {
-            java.util.Comparator<Double> values = descending ? java.util.Comparator.reverseOrder() : java.util.Comparator.naturalOrder();
-            order = java.util.Comparator.comparing(r -> switch (sort) {
+        Comparator<AvailabilityDashboard.Row> order;
+        if (Set.of("operational", "technical", "loss", "latency").contains(sort)) {
+            Comparator<Double> values = descending ? Comparator.reverseOrder() : Comparator.naturalOrder();
+            order = Comparator.comparing(r -> switch (sort) {
                 case "operational" -> r.metrics().operational(); case "technical" -> r.metrics().technical();
                 case "loss" -> r.metrics().loss(); default -> r.metrics().latency();
-            }, java.util.Comparator.nullsLast(values));
+            }, Comparator.nullsLast(values));
         } else {
-            order = java.util.Comparator.comparing(r -> normalize(text.apply(r)));
+            order = Comparator.comparing(r -> normalize(text.apply(r)));
             if (descending) order = order.reversed();
         }
         return order.thenComparing(AvailabilityDashboard.Row::id);

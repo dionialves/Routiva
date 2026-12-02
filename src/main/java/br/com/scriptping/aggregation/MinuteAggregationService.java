@@ -212,6 +212,11 @@ public class MinuteAggregationService {
         List<Host> hosts, boolean accelerated) {
         return history.buckets(intervals, hosts, accelerated);
     }
+    public void visitHistoricalBuckets(List<br.com.scriptping.availability.AvailabilityPeriod.Interval> intervals,
+        List<Host> hosts, boolean accelerated, java.util.function.Consumer<HistoricalBucket> consumer) {
+        history.visitBuckets(intervals, hosts, accelerated, consumer);
+    }
+
     public Map<Key, Long> earliestByHost(List<Host> hosts) { return history.earliestByHost(hosts); }
 
     public boolean historyReady() { return history.ready(); }
