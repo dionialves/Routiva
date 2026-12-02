@@ -74,6 +74,17 @@ class HostCatalogTests {
         catalog.options(); catalog.all(); verifyNoInteractions(client);
         assertThat(jdbc.queryForObject("SELECT payload FROM app_host WHERE host_id='42'", String.class)).doesNotContain("community-secret");
     }
+    @Test void availabilityDefaultsToEnabledAndLocalPreferenceSurvivesReconciliation() {
+        catalog.reconcile();
+        assertThat(catalog.availabilityDisabledIds()).isEmpty();
+        catalog.setAvailabilityEnabled("42", false);
+        when(client.managedHosts()).thenReturn(List.of(host("42"), host("43")));
+        catalog.reconcile();
+        assertThat(catalog.availabilityDisabledIds()).containsExactly("42");
+        catalog.setAvailabilityEnabled("42", true);
+        assertThat(catalog.availabilityDisabledIds()).isEmpty();
+    }
+
     @Test void remoteDeletionRemovesHostApAuthenticationConnectionsAndMapReferences() {
         catalog.reconcile();
         jdbc.update("INSERT INTO access_point(host_id,host_name,created_at,updated_at) VALUES ('42','AP',1,1)");

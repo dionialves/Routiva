@@ -17,6 +17,9 @@ public class HostCatalog {
     }
     public Set<String> backupEnabledIds() { return repository.backupEnabledIds(); }
 
+    public Set<String> availabilityDisabledIds() { return repository.availabilityDisabledIds(); }
+    public void setAvailabilityEnabled(String id, boolean enabled) { repository.setAvailabilityEnabled(id, enabled); }
+
     public List<ManagedHost> all() { return repository.all(); }
     public String revision(String id) { return repository.require(id).revision(); }
     public Map<String, ?> options() { return repository.options(); }

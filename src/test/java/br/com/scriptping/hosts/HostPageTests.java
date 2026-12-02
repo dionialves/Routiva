@@ -41,8 +41,18 @@ class HostPageTests {
             .andExpect(jsonPath("$[0].description").value("Observação do host"))
             .andExpect(jsonPath("$[0].connectionStatus").value("ACTIVE"))
             .andExpect(jsonPath("$[0].backupEnabled").value(true))
+            .andExpect(jsonPath("$[0].availabilityEnabled").value(true))
             .andExpect(jsonPath("$[0].encryptedPassword").doesNotExist());
         verifyNoInteractions(inventory);
+    }
+    @Test void updatesLocalAvailabilityWithoutEditingZabbixHost() throws Exception {
+        mvc.perform(put("/api/host-configurations/42/availability").with(csrf()).contentType("application/json")
+            .content("{}")).andExpect(status().isBadRequest());
+        verify(inventory, never()).setAvailabilityEnabled(anyString(), anyBoolean());
+        mvc.perform(put("/api/host-configurations/42/availability").with(csrf()).contentType("application/json")
+            .content("{\"enabled\":false}")).andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(false));
+        verify(inventory).setAvailabilityEnabled("42", false);
+        verifyNoInteractions(catalog, authentication);
     }
     @Test void rendersSharedFormAndPickers() throws Exception {
         var result = mvc.perform(get("/configuracao/hosts")).andExpect(status().isOk())
@@ -57,6 +67,8 @@ class HostPageTests {
             .andExpect(content().string(containsString("host-filter-connection")))
             .andExpect(content().string(containsString("data-host-sort=\"connection\"")))
             .andExpect(content().string(containsString("data-host-sort=\"backup\"")))
+            .andExpect(content().string(containsString("data-host-sort=\"availability\"")))
+            .andExpect(content().string(containsString("id=\"host-availability-enabled\"")))
             .andReturn();
         String preview = System.getProperty("host.preview.output");
         if (preview != null) java.nio.file.Files.writeString(java.nio.file.Path.of(preview), result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8));

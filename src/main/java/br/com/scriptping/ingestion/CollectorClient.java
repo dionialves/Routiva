@@ -117,7 +117,9 @@ public class CollectorClient implements HealthIndicator {
 
     public synchronized void synchronize(List<Host> hosts) {
         this.hosts = hosts.stream().filter(h -> !h.acknowledgedIcmpProblem()).toList();
-        if (connected) sendConfiguration();
+        if (!connected) return;
+        try { sendConfiguration(); }
+        catch (RuntimeException error) { disconnect(generation, "Falha ao atualizar alvos do coletor"); }
     }
 
     private void sendConfiguration() {

@@ -1,21 +1,22 @@
 .hosts-page .hosts-table { --data-table-min-width:0; table-layout:fixed; }
 .hosts-page .hosts-table :is(th, td) { padding-inline:clamp(2px, 1vw, 12px); white-space:normal; overflow-wrap:anywhere; }
-.hosts-page .hosts-table thead th:nth-child(1) { width:29%; }
+.hosts-page .hosts-table thead th:nth-child(1) { width:25%; }
 .hosts-page .hosts-table thead th:nth-child(2) { width:4%; }
 .hosts-page .hosts-table thead th:nth-child(3) { width:5%; }
 .hosts-page .hosts-table thead th:nth-child(4) { width:8%; }
 .hosts-page .hosts-table :is(th, td):nth-child(n+2):nth-child(-n+4) { padding-inline:clamp(2px, .6vw, 8px); }
-.hosts-page .hosts-table thead th:nth-child(5) { width:24%; }
+.hosts-page .hosts-table thead th:nth-child(5) { width:20%; }
 .hosts-page .hosts-table thead th:nth-child(6) { width:7%; }
 .hosts-page .hosts-table thead th:nth-child(7) { width:9%; }
 .hosts-page .hosts-table :is(th, td):nth-child(7) { padding-inline:clamp(2px, .6vw, 8px); }
 .hosts-page .hosts-table thead th:nth-child(8) { width:4%; }
-.hosts-page .hosts-table thead th:nth-child(9) { width:10%; }
+.hosts-page .hosts-table thead th:nth-child(9) { width:12%; }
+.hosts-page .hosts-table thead th:nth-child(10) { width:6%; }
 .hosts-page .hosts-table thead button { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
-.hosts-page .hosts-table :is(th:nth-child(8), td[data-backup-enabled]) { padding-inline:2px; text-align:center; }
-.hosts-page [data-backup-enabled="true"] { color:var(--success); }
-.hosts-page [data-backup-enabled="false"] { color:var(--error); }
-.hosts-page [data-backup-enabled] .ui-icon { width:16px; height:16px; vertical-align:middle; }
+.hosts-page .hosts-table :is(th:nth-child(8), th:nth-child(9), td[data-host-feature-enabled]) { padding-inline:2px; text-align:center; }
+.hosts-page [data-host-feature-enabled="true"] { color:var(--success); }
+.hosts-page [data-host-feature-enabled="false"] { color:var(--error); }
+.hosts-page [data-host-feature-enabled] .ui-icon { width:16px; height:16px; vertical-align:middle; }
 .hosts-page .hosts-table tbody th, .hosts-page .hosts-table tbody th .availability-host-name { max-width:none; white-space:normal; overflow-wrap:anywhere; word-break:normal; }
 .hosts-page .hosts-table tbody td:nth-child(5) { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 #host-dialog .app-modal-header { flex-wrap:nowrap; border-bottom:0; }

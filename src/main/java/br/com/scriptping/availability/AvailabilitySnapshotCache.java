@@ -24,13 +24,34 @@ public class AvailabilitySnapshotCache {
     private record ViewKey(int minutes, String group) {}
     private static final class Generation {
         final AvailabilitySnapshot snapshot;
+        final List<Host> visibleHosts;
         final List<Host.Group> groups;
+        final Set<String> disabled;
+        private Generation filtered;
         final ConcurrentHashMap<ViewKey, AvailabilityDashboard.View> views=new ConcurrentHashMap<>();
         Generation(AvailabilitySnapshot snapshot) {
+            this(snapshot, Set.of());
+        }
+
+        private Generation(AvailabilitySnapshot snapshot, Set<String> disabled) {
             this.snapshot=snapshot;
-            groups=snapshot.hosts().stream().flatMap(h -> h.groups().stream()).distinct()
+            this.disabled=disabled;
+            visibleHosts=disabled.isEmpty() ? snapshot.hosts() : snapshot.hosts().stream()
+                .filter(host -> !disabled.contains(host.id())).toList();
+            groups=visibleHosts.stream().flatMap(h -> h.groups().stream()).distinct()
                 .sorted(Comparator.comparing(Host.Group::name, String.CASE_INSENSITIVE_ORDER)).toList();
         }
+
+        synchronized Generation visible(Set<String> disabled) {
+            if (disabled.isEmpty()) return this;
+            if (filtered == null || !filtered.disabled.equals(disabled)) filtered=new Generation(snapshot, disabled);
+            return filtered;
+        }
+    }
+
+    private Generation visibleGeneration() {
+        var generation=current;
+        return generation == null ? null : generation.visible(monitor.availabilityDisabledIds());
     }
 
     public AvailabilitySnapshotCache(PacketLossAnalysisService builder, AvailabilitySnapshotRepository repository,
@@ -85,7 +106,7 @@ public class AvailabilitySnapshotCache {
     AvailabilityDashboard.Result query(int minutes, String groupId, boolean groupTable) {
         if (!AvailabilityDashboard.MINUTES.contains(minutes))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Período inválido");
-        var generation=current;
+        var generation=visibleGeneration();
         if (generation==null) return new AvailabilityDashboard.Result(List.of(), null);
         var groupIds = java.util.Arrays.stream(groupId.split(",")).filter(id -> !id.isEmpty()).collect(java.util.stream.Collectors.toSet());
         if (groupIds.stream().anyMatch(id -> !id.equals("__none__") && generation.groups.stream().noneMatch(g -> g.id().equals(id))))
@@ -93,7 +114,7 @@ public class AvailabilitySnapshotCache {
         var key=new ViewKey(minutes, groupId);
         var view=generation.views.get(key);
         if (view==null) {
-            var hosts=generation.snapshot.hosts();
+            var hosts=generation.visibleHosts;
             var selected=groupId.isEmpty() ? hosts : hosts.stream()
                 .filter(h -> h.groups().stream().anyMatch(g -> groupIds.contains(g.id()))).toList();
             view=generation.snapshot.view(minutes, selected);
@@ -107,7 +128,7 @@ public class AvailabilitySnapshotCache {
         if (!groupTable) return new AvailabilityDashboard.Result(generation.groups, view);
         var groups = new AvailabilityDashboard.GroupRows();
         var period = generation.snapshot.periods().get(minutes);
-        for (var host : generation.snapshot.hosts()) {
+        for (var host : generation.visibleHosts) {
             if (!groupId.isEmpty() && host.groups().stream().noneMatch(g -> groupIds.contains(g.id()))) continue;
             var hostPeriod = period.hosts().get(host.id());
             groups.add(host, hostPeriod.total(), hostPeriod.status());
@@ -117,14 +138,14 @@ public class AvailabilitySnapshotCache {
 
     AvailabilityDashboard.Result historical(int minutes, String groupId, Long from, Long to, Integer bucket,
         boolean groupTable) {
-        var generation = current;
+        var generation = visibleGeneration();
         if (generation == null) return new AvailabilityDashboard.Result(List.of(), null);
         var ids = new HashSet<>(Arrays.asList(groupId.split(",")));
         if (ids.stream().anyMatch(id -> !id.isEmpty() && !id.equals("__none__")
             && generation.groups.stream().noneMatch(g -> g.id().equals(id)))) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Grupo indisponível");
         }
-        var hosts = generation.snapshot.hosts().stream().filter(h -> groupId.isEmpty()
+        var hosts = generation.visibleHosts.stream().filter(h -> groupId.isEmpty()
             || h.groups().stream().anyMatch(g -> ids.contains(g.id()))).toList();
         long end = to == null ? generation.snapshot.to() : to;
         long start = from == null ? AvailabilityPeriod.of(minutes).from(end) : from;
@@ -234,9 +255,9 @@ public class AvailabilitySnapshotCache {
     }
 
     public HostAvailabilityService.Report host(String id, int minutes) {
-        var generation=current;
+        var generation=visibleGeneration();
         if (generation==null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Carregando indicadores");
-        var host=generation.snapshot.hosts().stream().filter(h -> h.id().equals(id)).findFirst()
+        var host=generation.visibleHosts.stream().filter(h -> h.id().equals(id)).findFirst()
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         return generation.snapshot.view(minutes, List.of(host)).report();
     }

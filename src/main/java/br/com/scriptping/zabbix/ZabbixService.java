@@ -7,11 +7,13 @@ import java.util.*;
 import org.springframework.stereotype.Service;
 
 @Service
+@org.springframework.boot.sql.init.dependency.DependsOnDatabaseInitialization
 public class ZabbixService {
     private final ZabbixClient zabbix;
     private final CollectorClient collector;
     private final ZabbixSettings settings;
     private final br.com.scriptping.hosts.HostCatalog catalog;
+    private volatile Set<String> availabilityDisabledIds;
     private volatile String status = "Aguardando sincronização manual";
 
     public ZabbixService(ZabbixClient zabbix, CollectorClient collector, ZabbixSettings settings, br.com.scriptping.hosts.HostCatalog catalog) {
@@ -21,7 +23,8 @@ public class ZabbixService {
         this.settings = settings;
         var s = settings.current();
         zabbix.configure(s.url(), s.username(), s.password());
-        collector.synchronize(s.inventory());
+        availabilityDisabledIds = catalog.availabilityDisabledIds();
+        synchronizeCollector(s.inventory());
     }
 
     public synchronized void connection(String url, String username, String password) {
@@ -38,9 +41,12 @@ public class ZabbixService {
         settings.save(new ZabbixSettings.State(url.strip(), username.strip(), secret,
             changed ? Set.of() : s.groups(), changed ? Set.of() : s.hosts(),
             changed ? List.of() : s.inventory(), changed ? null : s.lastSync()));
-        if (changed) catalog.resetSource(url.strip());
+        if (changed) {
+            catalog.resetSource(url.strip());
+            availabilityDisabledIds = catalog.availabilityDisabledIds();
+        }
         zabbix.configure(url.strip(), username.strip(), secret);
-        collector.synchronize(hosts());
+        synchronizeCollector(hosts());
         status = "Conexão salva. Teste a conexão antes de sincronizar.";
     }
 
@@ -73,7 +79,7 @@ public class ZabbixService {
         var s = settings.current();
         var inventory = authorized(s.inventory(), groups, hosts);
         settings.save(new ZabbixSettings.State(s.url(), s.username(), s.password(), groups, hosts, inventory, s.lastSync()));
-        collector.synchronize(inventory);
+        synchronizeCollector(inventory);
     }
 
     static List<Host> authorized(List<Host> inventory, Set<String> groups, Set<String> hosts) {
@@ -101,7 +107,7 @@ public class ZabbixService {
             inventory.forEach(h -> historical.put(h.id(), h));
             settings.save(new ZabbixSettings.State(s.url(), s.username(), s.password(), s.groups(), s.hosts(),
                 inventory, System.currentTimeMillis(), List.copyOf(historical.values()), s.importResult()));
-            collector.synchronize(inventory);
+            synchronizeCollector(inventory);
             status = "Sincronização concluída: " + inventory.size() + " hosts autorizados";
         } catch (Exception ex) {
             status = "Falha na sincronização; último inventário preservado";
@@ -134,7 +140,7 @@ public class ZabbixService {
         settings.save(new ZabbixSettings.State(s.url(), s.username(), s.password(), groupIds,
             Set.copyOf(ids), active, s.lastSync(), s.imported(), Map.of("state", "running")));
         try {
-            collector.synchronize(active);
+            synchronizeCollector(active);
             available.clear();
             zabbix.fetchSelected(groupIds, ids).forEach(h -> available.put(h.id(), h));
             var imported = new LinkedHashMap<String, Host>();
@@ -182,7 +188,7 @@ public class ZabbixService {
             result.put("selectionSaved", true);
             settings.save(new ZabbixSettings.State(s.url(), s.username(), s.password(), groupIds,
                 Set.copyOf(ids), List.copyOf(next), System.currentTimeMillis(), List.copyOf(imported.values()), result));
-            collector.synchronize(next);
+            synchronizeCollector(next);
             status = "Seleção salva e importação concluída.";
             return Map.of("message", status, "result", result, "imported", settings.current().imported(), "selectedHosts", ids);
         } catch (Exception ex) {
@@ -259,13 +265,26 @@ public class ZabbixService {
         };
         settings.save(new ZabbixSettings.State(s.url(), s.username(), s.password(), s.groups(), s.hosts(),
             s.inventory().stream().map(refresh).toList(), s.lastSync(), s.imported().stream().map(refresh).toList(), s.importResult()));
-        collector.synchronize(hosts());
+        synchronizeCollector(hosts());
     }
 
     public synchronized void forgetHosts(Set<String> ids) {
         if (ids.isEmpty()) return;
         settings.forgetHosts(ids);
-        collector.synchronize(hosts());
+        availabilityDisabledIds = catalog.availabilityDisabledIds();
+        synchronizeCollector(hosts());
+    }
+
+    private void synchronizeCollector(List<Host> hosts) {
+        collector.synchronize(hosts.stream().filter(h -> !availabilityDisabledIds.contains(h.id())).toList());
+    }
+
+    public Set<String> availabilityDisabledIds() { return availabilityDisabledIds; }
+
+    public synchronized void setAvailabilityEnabled(String id, boolean enabled) {
+        catalog.setAvailabilityEnabled(id, enabled);
+        availabilityDisabledIds = catalog.availabilityDisabledIds();
+        synchronizeCollector(hosts());
     }
 
     public List<Host> hosts() { return settings.current().inventory(); }

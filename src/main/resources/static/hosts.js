@@ -42,6 +42,8 @@
       } else order = left[0] - right[0] || (left[1] < right[1] ? -1 : left[1] > right[1] ? 1 : 0);
     } else if (key === 'backup') {
       order = Number(a.backupEnabled === true) - Number(b.backupEnabled === true);
+    } else if (key === 'availability') {
+      order = Number(a.availabilityEnabled !== false) - Number(b.availabilityEnabled !== false);
     } else if (key === 'items' || key === 'triggers') {
       order = (a[key === 'items' ? 'monitoredItems' : 'monitoredTriggers'] || 0)
         - (b[key === 'items' ? 'monitoredItems' : 'monitoredTriggers'] || 0);
@@ -101,6 +103,21 @@
     if (!response.ok) throw new Error(data.message || 'Não foi possível acessar o Zabbix.');
     return data;
   }
+  function statusCell(enabled, label) {
+    const cell = document.createElement('td');
+    cell.dataset.hostFeatureEnabled = String(enabled);
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.classList.add('ui-icon');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('role', 'img');
+    icon.setAttribute('aria-label', label);
+    const use = document.createElementNS(icon.namespaceURI, 'use');
+    use.setAttribute('href', enabled ? '/icons.svg#check' : '/icons.svg#close');
+    icon.append(use);
+    cell.title = label;
+    cell.append(icon);
+    return cell;
+  }
   function render() {
     if (!hasList) return;
     const query = $('host-search').value.trim().toLowerCase();
@@ -145,21 +162,11 @@
         }
         row.append(cell);
       }
-      const backupCell = document.createElement('td');
-      const enabled = host.backupEnabled === true;
-      const label = enabled ? 'Backup ativo' : 'Backup desativado';
-      backupCell.dataset.backupEnabled = String(enabled);
-      const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      icon.classList.add('ui-icon');
-      icon.setAttribute('viewBox', '0 0 24 24');
-      icon.setAttribute('role', 'img');
-      icon.setAttribute('aria-label', label);
-      const use = document.createElementNS(icon.namespaceURI, 'use');
-      use.setAttribute('href', enabled ? '/icons.svg#check' : '/icons.svg#close');
-      icon.append(use);
-      backupCell.title = label;
-      backupCell.append(icon);
-      row.insertBefore(backupCell, row.lastElementChild);
+      const snmpCell = row.lastElementChild;
+      const backupEnabled = host.backupEnabled === true;
+      const availabilityEnabled = host.availabilityEnabled !== false;
+      row.insertBefore(statusCell(backupEnabled, backupEnabled ? 'Backup ativo' : 'Backup desativado'), snmpCell);
+      row.insertBefore(statusCell(availabilityEnabled, availabilityEnabled ? 'Disponibilidade habilitada' : 'Disponibilidade desabilitada'), snmpCell);
       return row;
     }));
     document.querySelectorAll('[data-host-sort]').forEach(button => {
@@ -424,7 +431,8 @@
     return authLoaded && (JSON.stringify(authInput()) !== authBaseline || JSON.stringify(terminalPorts()) !== terminalBaseline
       || JSON.stringify(backupInput()) !== backupBaseline);
   }
-  const isDirty = () => JSON.stringify(readInput()) !== baseline || pendingAuthChanges();
+  const availabilityChanged = () => $('host-availability-enabled').checked !== (current?.availabilityEnabled !== false);
+  const isDirty = () => JSON.stringify(readInput()) !== baseline || pendingAuthChanges() || availabilityChanged();
   function clearErrors() {
     form.querySelectorAll('[aria-invalid]').forEach(control => control.removeAttribute('aria-invalid'));
   }
@@ -482,6 +490,8 @@
       : 'O novo host será cadastrado no Zabbix ao salvar.';
     $('host-delete').hidden = !host || !host.editable;
     $('host-general').querySelectorAll('input, select, textarea, button').forEach(control => { control.disabled = Boolean(host && !host.editable); });
+    $('host-availability-enabled').disabled = false;
+    $('host-availability-enabled').checked = host?.availabilityEnabled !== false;
     if (host) {
       for (const name of ['hostname', 'visibleName', 'description', 'ip', 'dns', 'port', 'snmpVersion', 'community']) field(name).value = host[name] ?? '';
       field('useIp').value = String(host.useIp); field('active').checked = host.active;
@@ -508,7 +518,7 @@
       button.classList.toggle('system-button-loading', waiting);
       button.setAttribute('aria-busy', String(waiting));
     }
-    if (!value) { if (current && !current.editable) $('host-general').querySelectorAll('input, select, textarea, button').forEach(control => { control.disabled = true; }); $('host-auth-fields').disabled = !authLoaded; $('host-auth-test').disabled = !authLoaded; $('host-backup-fields').disabled = !authLoaded; updateAuthFields(); tab(activeTab); }
+    if (!value) { if (current && !current.editable) $('host-general').querySelectorAll('input, select, textarea, button').forEach(control => { control.disabled = true; }); $('host-auth-fields').disabled = !authLoaded; $('host-auth-test').disabled = !authLoaded; $('host-backup-fields').disabled = !authLoaded; $('host-availability-enabled').disabled = false; updateAuthFields(); tab(activeTab); }
   }
   document.querySelectorAll('[data-host-sort]').forEach(button => {
     button.addEventListener('click', () => {
@@ -577,7 +587,10 @@
     const auth = authenticationInput();
     const backup = backupInput();
     const backupChanged = JSON.stringify(backup) !== backupBaseline;
-    if ((generalChanged && !validate()) || !validateAuthentication(auth, false)) return;
+    const monitoringChanged = availabilityChanged();
+    const monitoringOnly = monitoringChanged && !generalChanged && !pendingAuthChanges();
+    const enabled = $('host-availability-enabled').checked;
+    if ((generalChanged && !validate()) || (!monitoringOnly && !validateAuthentication(auth, false))) return;
 
     setBusy(true);
     let completed = false;
@@ -590,9 +603,16 @@
         baseline = JSON.stringify(general);
         generalSaved = true;
       }
-      const result = await saveAuthentication(current, auth);
+      if (monitoringChanged) {
+        const saved = await request('/' + current.id + '/availability', 'PUT', { enabled });
+        current.availabilityEnabled = saved.enabled;
+        const row = hosts.find(item => item.id === current.id);
+        if (row) row.availabilityEnabled = saved.enabled;
+        render();
+      }
+      const result = monitoringOnly ? null : await saveAuthentication(current, auth);
       if (backupChanged) await saveBackup(current, backup);
-      const rejected = current.connectionStatus === 'ERROR';
+      const rejected = result && current.connectionStatus === 'ERROR';
       window.notify?.(rejected ? `Host salvo. ${result.message}` : 'Host salvo.', rejected ? 'error' : 'success');
       completed = true;
     } catch (error) {

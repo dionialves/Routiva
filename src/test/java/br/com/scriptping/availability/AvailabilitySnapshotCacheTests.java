@@ -103,7 +103,34 @@ class AvailabilitySnapshotCacheTests extends MinuteTestSupport {
         assertThat(detail.view().report().total().technical()).isEqualTo(100d);
         assertThat(new HostAvailabilityService(restored).report(host.id(),24).total().technical()).isEqualTo(100d);
         assertThatThrownBy(() -> restored.query(5, "missing")).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
-        verifyNoInteractions(builder, repository, monitor);
+        verifyNoInteractions(builder, repository);
+    }
+
+    @Test void disabledHostIsExcludedFromPublishedAndCustomPeriodsUntilReenabled() {
+        insert(end-60000, 10d, null);
+        drain(10);
+        var builder = spy(queries);
+        doReturn(queries.buildAt(List.of(host), AvailabilityDashboard.MINUTES, now))
+            .when(builder).advance(anyList(), nullable(AvailabilitySnapshot.class));
+        var monitor = mock(ZabbixService.class);
+        when(monitor.hosts()).thenReturn(List.of(host));
+        var cache = new AvailabilitySnapshotCache(builder,
+            new AvailabilitySnapshotRepository(jdbc, new ObjectMapper()), monitor);
+        cache.refresh();
+        assertThat(cache.query(1440, "g").view().hosts()).hasSize(1);
+
+        when(monitor.availabilityDisabledIds()).thenReturn(Set.of(host.id()));
+        var dashboard = cache.query(1440, "", true);
+        assertThat(dashboard.groups()).isEmpty();
+        assertThat(dashboard.groupRows()).isEmpty();
+        assertThat(dashboard.view().hosts()).isEmpty();
+        assertThat(dashboard.view().report().total().total()).isZero();
+        var custom = cache.historical(1440, "", end - 60000, end, null, true);
+        assertThat(custom.groupRows()).isEmpty();
+        assertThat(custom.view().report().total().total()).isZero();
+
+        when(monitor.availabilityDisabledIds()).thenReturn(Set.of());
+        assertThat(cache.query(1440, "g").view().report().total().total()).isPositive();
     }
 
     @Test void publicationWaitsForPersistenceAndFailuresKeepPreviousMemoryAndDatabaseVersion() {

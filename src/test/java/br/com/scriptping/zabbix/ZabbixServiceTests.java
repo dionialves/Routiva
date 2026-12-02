@@ -41,6 +41,22 @@ class ZabbixServiceTests {
         verify(client, never()).fetchSelected(anySet(), anySet());
     }
 
+    @Test
+    void localAvailabilityControlsCollectorWithoutRemovingHostFromInventory() {
+        when(catalog.availabilityDisabledIds()).thenReturn(Set.of("h"));
+        monitor.setAvailabilityEnabled("h", false);
+        verify(catalog).setAvailabilityEnabled("h", false);
+        verify(collector).synchronize(List.of());
+        assertThat(monitor.hosts()).containsExactly(host);
+
+        monitor.connection(state.url(), "api", "");
+        verify(collector, times(2)).synchronize(List.of());
+
+        when(catalog.availabilityDisabledIds()).thenReturn(Set.of());
+        monitor.setAvailabilityEnabled("h", true);
+        verify(collector).synchronize(List.of(host));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"", "not a url", "ftp://zabbix.test", "https://user:secret@zabbix.test", "https://zabbix.test/#secret"})
     void invalidConnectionDoesNotChangeSavedStateOrCollector(String url) {

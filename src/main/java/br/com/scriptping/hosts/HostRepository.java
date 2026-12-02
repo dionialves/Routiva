@@ -22,6 +22,15 @@ public class HostRepository {
         try { return json.readValue(secrets.decrypt(payload), ManagedHost.class); }
         catch (Exception ex) { throw new IllegalStateException("Não foi possível ler o cadastro local de hosts."); }
     }
+    public Set<String> availabilityDisabledIds() {
+        return Set.copyOf(jdbc.queryForList("SELECT host_id FROM app_host WHERE availability_enabled=FALSE", String.class));
+    }
+
+    public void setAvailabilityEnabled(String id, boolean enabled) {
+        if (jdbc.update("UPDATE app_host SET availability_enabled=? WHERE host_id=?", enabled, id) == 0)
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Host não encontrado.");
+    }
+
     public Set<String> backupEnabledIds() {
         return new HashSet<>(jdbc.queryForList("SELECT host_id FROM app_host WHERE backup_enabled=TRUE", String.class));
     }

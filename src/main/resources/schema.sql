@@ -409,6 +409,7 @@ WHERE manufacturer IN ('Ubiquiti','Datacom','Cisco') AND EXISTS (
     SELECT 1 FROM app_host h WHERE h.host_id=host_authentication.host_id
 );
 
+ALTER TABLE app_host ADD COLUMN IF NOT EXISTS availability_enabled BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE app_host ADD COLUMN IF NOT EXISTS backup_enabled BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE app_host ADD COLUMN IF NOT EXISTS backup_retention INTEGER NOT NULL DEFAULT 5 CHECK (backup_retention > 0);
 

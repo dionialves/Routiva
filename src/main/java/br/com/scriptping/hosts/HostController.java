@@ -15,14 +15,15 @@ public class HostController {
         this.catalog = catalog; this.authentication = authentication; this.inventory = inventory;
     }
     @GetMapping("/configuracao/hosts") public String page() { return "hosts"; }
-    public record HostRow(@com.fasterxml.jackson.annotation.JsonUnwrapped ManagedHost configuration, String connectionStatus, boolean backupEnabled) {}
+    public record HostRow(@com.fasterxml.jackson.annotation.JsonUnwrapped ManagedHost configuration, String connectionStatus, boolean backupEnabled, boolean availabilityEnabled) {}
     @GetMapping("/api/host-configurations") @ResponseBody
     public List<HostRow> list() {
         var hosts = catalog.all();
         var statuses = authentication.connectionStatuses(hosts);
         var backupEnabled = catalog.backupEnabledIds();
+        var availabilityDisabled = catalog.availabilityDisabledIds();
         return hosts.stream().map(host -> new HostRow(host, statuses.getOrDefault(host.id(), "NOT_CONFIGURED"),
-            backupEnabled.contains(host.id()))).toList();
+            backupEnabled.contains(host.id()), !availabilityDisabled.contains(host.id()))).toList();
     }
     @GetMapping("/api/host-configurations/options") @ResponseBody
     public Map<String, ?> options() {
@@ -39,6 +40,14 @@ public class HostController {
         String saved = catalog.save(id, input);
         inventory.refreshLocalHosts();
         return Map.of("id", saved, "revision", catalog.revision(saved));
+    }
+    public record AvailabilityInput(Boolean enabled) {}
+    @PutMapping("/api/host-configurations/{id}/availability") @ResponseBody
+    public AvailabilityInput availability(@PathVariable String id, @RequestBody AvailabilityInput input) {
+        if (input.enabled() == null)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe se o monitoramento de disponibilidade está habilitado.");
+        inventory.setAvailabilityEnabled(id, input.enabled());
+        return input;
     }
     @PostMapping("/api/host-configurations/synchronize") @ResponseBody
     public List<HostRow> synchronize() { inventory.sync(); return list(); }

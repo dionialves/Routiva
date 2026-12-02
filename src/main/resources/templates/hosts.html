@@ -11,9 +11,9 @@
   <th:block th:replace="~{design-system :: dialogStyles}"></th:block>
   <th:block th:replace="~{design-system :: analysisDialogStyles}"></th:block>
   <th:block th:replace="~{design-system :: picker}"></th:block>
-  <link rel="stylesheet" href="/hosts.css?v=20261201-equipment">
+  <link rel="stylesheet" href="/hosts.css?v=20261202-availability">
   <script src="/shell.js?v=20261129-submenu" defer></script>
-  <script src="/multi-picker.js" defer></script><script src="/hosts.js?v=20261127-table-states" defer></script>
+  <script src="/multi-picker.js" defer></script><script src="/hosts.js?v=20261202-availability" defer></script>
 </head>
 <body class="availability-dashboard">
 <aside th:replace="~{shell :: sidebar('hosts')}"></aside>
@@ -30,7 +30,7 @@
   </div></section>
   <section class="card availability-host-section" aria-labelledby="hosts-title"><div th:replace="~{design-system :: tableHeading('hosts-title', 'Hosts', 'settings', 'hosts-rows')}"></div>
 
-    <div th:replace="~{design-system :: dataTable('Hosts cadastrados', ~{hosts :: listSections})}"><th:block th:fragment="listSections"><thead><tr><th scope="col" aria-sort="ascending"><button type="button" data-host-sort="name" class="system-table-sort">Nome</button></th><th scope="col" aria-sort="none"><button type="button" data-host-sort="items" class="system-table-sort">Itens</button></th><th scope="col" aria-sort="none"><button type="button" data-host-sort="triggers" class="system-table-sort">Trigger</button></th><th scope="col" aria-sort="none"><button type="button" data-host-sort="interface" class="system-table-sort">Interface</button></th><th scope="col" aria-sort="none"><button type="button" data-host-sort="templates" class="system-table-sort">Templates</button></th><th scope="col" aria-sort="none"><button type="button" data-host-sort="status" class="system-table-sort">Status</button></th><th scope="col" aria-sort="none"><button type="button" data-host-sort="connection" class="system-table-sort">Conexão</button></th><th scope="col" aria-sort="none"><button type="button" data-host-sort="backup" class="system-table-sort">Backup</button></th><th scope="col" aria-sort="none"><button type="button" data-host-sort="availability" class="system-table-sort">Disponibilidade</button></th></tr></thead><tbody id="hosts-rows"></tbody></th:block></div>
+    <div th:replace="~{design-system :: dataTable('Hosts cadastrados', ~{hosts :: listSections})}"><th:block th:fragment="listSections"><thead><tr><th scope="col" aria-sort="ascending"><button type="button" data-host-sort="name" class="system-table-sort">Nome</button></th><th scope="col" aria-sort="none"><button type="button" data-host-sort="items" class="system-table-sort">Itens</button></th><th scope="col" aria-sort="none"><button type="button" data-host-sort="triggers" class="system-table-sort">Trigger</button></th><th scope="col" aria-sort="none"><button type="button" data-host-sort="interface" class="system-table-sort">Interface</button></th><th scope="col" aria-sort="none"><button type="button" data-host-sort="templates" class="system-table-sort">Templates</button></th><th scope="col" aria-sort="none"><button type="button" data-host-sort="status" class="system-table-sort">Status</button></th><th scope="col" aria-sort="none"><button type="button" data-host-sort="connection" class="system-table-sort">Conexão</button></th><th scope="col" aria-sort="none"><button type="button" data-host-sort="backup" class="system-table-sort">Backup</button></th><th scope="col" aria-sort="none"><button type="button" data-host-sort="availability" class="system-table-sort">Disponibilidade</button></th><th scope="col" aria-sort="none"><button type="button" data-host-sort="snmp" class="system-table-sort">SNMP</button></th></tr></thead><tbody id="hosts-rows"></tbody></th:block></div>
     <nav th:replace="~{design-system :: tablePagination('Paginação de hosts', 'hosts-pagination', 'registros', 'hosts-rows', null)}"></nav>
   </section>
 </main></div>
