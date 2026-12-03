@@ -1194,6 +1194,7 @@ $('map-search').oninput = () => { page = 0; renderList(); };
 
 const createDialog = $('create-dialog');
 const createForm = $('create-form');
+createForm.noValidate = true;
 const createFields = [...createForm.querySelectorAll('input')];
 function fieldError(field, message) {
   $(field.id + '-error').textContent = message;
@@ -2054,7 +2055,7 @@ function deleteSelection() {
 }
 $('delete-item').onclick = $('remove').onclick = deleteSelection;
 
-const handle = $('element-title');
+const handle = $('element-dialog-title');
 handle.onpointerdown = event => {
   if (event.button !== 0) return;
   const dialog = $('element-dialog');

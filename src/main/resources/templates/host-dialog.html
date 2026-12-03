@@ -3,64 +3,74 @@
 <th:block th:replace="~{design-system :: dialogStyles}"></th:block>
 <th:block th:replace="~{design-system :: analysisDialogStyles}"></th:block>
 <th:block th:replace="~{design-system :: picker}"></th:block>
-<link rel="stylesheet" href="/hosts.css?v=20261202-stacked-switches">
+<link rel="stylesheet" href="/hosts.css?v=20261203-standard-modal">
 <script src="/multi-picker.js" defer></script>
-<script src="/hosts.js?v=20261202-availability" defer></script>
+<script src="/hosts.js?v=20261203-standard-modal" defer></script>
 </th:block></head><body>
 <th:block th:fragment="dialogs">
-<dialog th:replace="~{design-system :: formDialog('host-dialog', 'host-dialog-title', 'host-dialog-description', ~{host-dialog :: hostForm})}"><th:block th:fragment="hostForm">
-  <form id="host-form" class="connection-form form-dialog-frame" novalidate>
-    <header th:replace="~{design-system :: modalHeader('host-dialog-title', 'Novo host', 'host-dialog-description', 'O novo host será cadastrado no Zabbix ao salvar.', 'server', 'host-close', 'Fechar configuração do host')}"></header>
-    <div class="analysis-tabs host-tabs host-edit-tabs" role="tablist" aria-label="Configuração do host">
-        <button type="button" id="host-general-tab" role="tab" aria-selected="true" aria-controls="host-general"><svg th:replace="~{shell :: icon('info')}"></svg><span><strong>Geral</strong></span></button>
-        <button type="button" id="host-auth-tab" role="tab" aria-selected="false" aria-controls="host-auth" tabindex="-1"><svg th:replace="~{shell :: icon('settings')}"></svg><span><strong>Configurações</strong></span></button>
-    </div>
-    <div id="host-edit-content" class="host-edit-content">
-      <div id="host-general" class="host-form-fields" role="tabpanel" aria-labelledby="host-general-tab">
+<dialog th:replace="~{design-system :: standardModal('host-dialog', 'host-form', 'Novo host',
+    'O novo host será cadastrado no Zabbix ao salvar.', 'host-close', 'Configuração do host', ~{host-dialog :: hostTabs},
+    'host-edit-content', ~{host-dialog :: hostBody}, null, ~{host-dialog :: hostActions})}">
+  <th:block th:fragment="hostTabs">
+    <button th:replace="~{design-system :: modalTab('host-general-tab', 'host-general', 'Geral', true)}"></button>
+    <button th:replace="~{design-system :: modalTab('host-auth-tab', 'host-auth', 'Configurações', false)}"></button>
+  </th:block>
+  <div th:fragment="hostBody" class="host-tab-panels">
+    <div id="host-general" class="modal-form-sections" role="tabpanel" aria-labelledby="host-general-tab">
 
-      <section th:replace="~{design-system :: formSection('host-identification-title', 'Identificação', 'info', ~{host-dialog :: hostIdentification})}"><th:block th:fragment="hostIdentification">
-        <div class="host-identification-grid">
-          <div class="host-identity-field"><label for="host-hostname">Nome do host <span class="host-required" aria-hidden="true">*</span></label><div class="host-field"><input id="host-hostname" name="hostname" required maxlength="128" pattern="[A-Za-z0-9_. \-]+" autocomplete="off" autofocus aria-describedby="host-hostname-help"><small id="host-hostname-help">Nome técnico único no Zabbix, sem acentos.</small></div></div>
-          <div class="host-identity-field"><label for="host-visible-name">Nome visível</label><div class="host-field"><input id="host-visible-name" name="visibleName" maxlength="128" autocomplete="off" aria-describedby="host-visible-name-help"><small id="host-visible-name-help">Se vazio, utiliza o nome do host.</small></div></div>
-          <div class="host-active-field"><label for="host-active">Ativo</label><div class="host-active-control"><input id="host-active" name="active" type="checkbox" role="switch" class="system-switch" checked></div></div>
-        </div>
-      </th:block></section>
-      <section th:replace="~{design-system :: formSection('host-associations-title', 'Associação', 'layers', ~{host-dialog :: hostAssociations})}"><th:block th:fragment="hostAssociations">
-        <div class="host-association-grid"><div th:replace="~{multi-picker :: checklist('host-template', 'Templates', 'server', 'Selecione os templates', 'Pesquisar template')}"></div>
-        <div th:replace="~{multi-picker :: checklist('host-group', 'Grupos (obrigatório)', 'server', 'Selecione os grupos', 'Pesquisar grupo')}"></div></div>
-      </th:block></section>
-      <section th:replace="~{design-system :: formSection('host-snmp-title', 'Interface SNMP', 'network', ~{host-dialog :: hostSnmp})}"><th:block th:fragment="hostSnmp">
-        <div class="host-endpoint-row">
-          <div class="host-endpoint-mode"><span id="host-endpoint-mode-label">Conectar usando</span>
-            <select id="host-use-ip" name="useIp" hidden aria-hidden="true"><option value="true">Endereço IP</option><option value="false">Nome DNS</option></select>
-            <div class="host-endpoint-buttons" role="group" aria-labelledby="host-endpoint-mode-label"><button type="button" class="system-button" data-host-endpoint="true" aria-pressed="true" aria-controls="host-ip-field host-dns-field">IP</button><button type="button" class="system-button" data-host-endpoint="false" aria-pressed="false" aria-controls="host-ip-field host-dns-field">DNS</button></div>
+      <section aria-labelledby="host-identification-title">
+        <h3 id="host-identification-title" class="modal-section-title">Identificação</h3>
+        <div class="host-section-fields">
+          <div class="host-identification-grid">
+            <div class="host-identity-field"><label for="host-hostname">Nome do host <span class="host-required" aria-hidden="true">*</span></label><div class="host-field"><input id="host-hostname" name="hostname" required maxlength="128" pattern="[A-Za-z0-9_. \-]+" autocomplete="off" autofocus aria-describedby="host-hostname-help"><small id="host-hostname-help">Nome técnico único no Zabbix, sem acentos.</small></div></div>
+            <div class="host-identity-field"><label for="host-visible-name">Nome visível</label><div class="host-field"><input id="host-visible-name" name="visibleName" maxlength="128" autocomplete="off" aria-describedby="host-visible-name-help"><small id="host-visible-name-help">Se vazio, utiliza o nome do host.</small></div></div>
+            <div class="host-active-field"><label for="host-active">Ativo</label><div class="host-active-control"><input id="host-active" name="active" type="checkbox" role="switch" class="system-switch" checked></div></div>
           </div>
-          <div id="host-ip-field" class="host-endpoint-field"><label for="host-ip">Endereço IP <span id="host-ip-required" class="host-required" aria-hidden="true">*</span></label><div class="host-field"><input id="host-ip" name="ip" maxlength="64" autocomplete="off" placeholder="192.0.2.1"></div></div>
-          <div id="host-dns-field" class="host-endpoint-field" hidden><label for="host-dns">Nome DNS <span id="host-dns-required" class="host-required" aria-hidden="true" hidden>*</span></label><div class="host-field"><input id="host-dns" name="dns" maxlength="255" autocomplete="off" placeholder="switch.exemplo.com"></div></div>
-          <div class="host-endpoint-field host-port-field"><label for="host-port">Porta <span class="host-required" aria-hidden="true">*</span></label><div class="host-field"><input id="host-port" name="port" value="161" type="number" min="1" max="65535" required></div></div>
-        </div>
-        <div class="host-snmp-settings-row">
-          <div class="host-endpoint-field"><label for="host-snmp-version">Versão do SNMP</label><div class="host-field"><select id="host-snmp-version" name="snmpVersion"><option value="1">SNMPv1</option><option value="2" selected>SNMPv2c</option><option value="3" disabled>SNMPv3 — indisponível nesta versão</option></select></div></div>
-          <div class="host-endpoint-field"><label for="host-community">Comunidade SNMP <span class="host-required" aria-hidden="true">*</span></label><div class="host-field"><input id="host-community" name="community" required maxlength="255" value="{$SNMP_COMMUNITY}" autocomplete="off" spellcheck="false"></div></div>
-        </div>
-        <div class="host-endpoint-field host-observations-field"><label for="host-description">Observações</label><div class="host-field"><textarea id="host-description" name="description" rows="4"></textarea></div></div>
-      </th:block></section>
-      </div>
-      <div id="host-auth" class="host-form-fields" role="tabpanel" aria-labelledby="host-auth-tab" hidden>
-        <section th:replace="~{design-system :: formSection('host-auth-section-title', 'Autenticação do app', 'key', ~{host-dialog :: hostAuthPanel})}"><th:block th:fragment="hostAuthPanel">
-            <fieldset id="host-auth-fields" class="host-auth-fields">
-              <div class="host-auth-field host-auth-manufacturer"><label for="host-auth-manufacturer">Fabricante</label><select id="host-auth-manufacturer"><option value="">Selecione</option><option>MikroTik</option><option>Ubiquiti</option><option>Datacom</option><option>Cisco</option><option>Mimosa</option><option>Digistar</option></select></div>
-              <div id="host-auth-login-field" class="host-auth-field host-auth-user"><label id="host-auth-login-label" for="host-auth-login">Usuário</label><input id="host-auth-login" maxlength="255" autocomplete="off"></div>
-              <div class="host-auth-field host-auth-password"><label for="host-auth-password">Senha</label><div class="host-password-control"><input id="host-auth-password" type="password" maxlength="4096" autocomplete="new-password" aria-describedby="host-auth-password-help"><button id="host-auth-password-toggle" type="button" class="host-password-toggle" aria-label="Mostrar senha" aria-pressed="false"><svg th:replace="~{shell :: icon('eye')}"></svg></button></div><small id="host-auth-password-help">Informe a senha do equipamento.</small></div>
-              <div id="host-auth-ports" class="host-auth-ports">
-                <div id="host-auth-port-row" class="host-auth-field host-auth-port"><label id="host-auth-port-label" for="host-auth-port">Porta API</label><input id="host-auth-port" type="number" min="1" max="65535" value="8728" required></div>
-                <div id="host-auth-tls-row" class="host-auth-field host-auth-tls"><label for="host-auth-tls">API com TLS</label><div class="host-auth-tls-control"><input id="host-auth-tls" type="checkbox" role="switch" class="system-switch"></div></div>
-                <div id="host-ssh-port-row" class="host-auth-field"><label for="host-ssh-port">Porta SSH</label><input id="host-ssh-port" type="number" min="1" max="65535" step="1" value="22" required></div>
-                <div id="host-telnet-port-row" class="host-auth-field"><label for="host-telnet-port">Porta Telnet</label><input id="host-telnet-port" type="number" min="1" max="65535" step="1" value="23" required></div>
-              </div>
-            </fieldset>
-        </th:block></section>
-        <section th:replace="~{design-system :: formSection('host-backup-title', 'Backup', 'file', ~{host-dialog :: hostBackupPanel})}"><th:block th:fragment="hostBackupPanel">
+      </div></section>
+      <section aria-labelledby="host-associations-title">
+        <h3 id="host-associations-title" class="modal-section-title">Associação</h3>
+        <div class="host-section-fields">
+          <div class="host-association-grid"><div th:replace="~{multi-picker :: checklist('host-template', 'Templates', 'server', 'Selecione os templates', 'Pesquisar template')}"></div>
+            <div th:replace="~{multi-picker :: checklist('host-group', 'Grupos (obrigatório)', 'server', 'Selecione os grupos', 'Pesquisar grupo')}"></div></div>
+      </div></section>
+      <section aria-labelledby="host-snmp-title">
+        <h3 id="host-snmp-title" class="modal-section-title">Interface SNMP</h3>
+        <div class="host-section-fields">
+          <div class="host-endpoint-row">
+            <div class="host-endpoint-mode"><span id="host-endpoint-mode-label">Conectar usando</span>
+              <select id="host-use-ip" name="useIp" hidden aria-hidden="true"><option value="true">Endereço IP</option><option value="false">Nome DNS</option></select>
+              <div class="host-endpoint-buttons" role="group" aria-labelledby="host-endpoint-mode-label"><button type="button" class="system-button" data-host-endpoint="true" aria-pressed="true" aria-controls="host-ip-field host-dns-field">IP</button><button type="button" class="system-button" data-host-endpoint="false" aria-pressed="false" aria-controls="host-ip-field host-dns-field">DNS</button></div>
+            </div>
+            <div id="host-ip-field" class="host-endpoint-field"><label for="host-ip">Endereço IP <span id="host-ip-required" class="host-required" aria-hidden="true">*</span></label><div class="host-field"><input id="host-ip" name="ip" maxlength="64" autocomplete="off" placeholder="192.0.2.1"></div></div>
+            <div id="host-dns-field" class="host-endpoint-field" hidden><label for="host-dns">Nome DNS <span id="host-dns-required" class="host-required" aria-hidden="true" hidden>*</span></label><div class="host-field"><input id="host-dns" name="dns" maxlength="255" autocomplete="off" placeholder="switch.exemplo.com"></div></div>
+            <div class="host-endpoint-field host-port-field"><label for="host-port">Porta <span class="host-required" aria-hidden="true">*</span></label><div class="host-field"><input id="host-port" name="port" value="161" type="number" min="1" max="65535" required></div></div>
+          </div>
+          <div class="host-snmp-settings-row">
+            <div class="host-endpoint-field"><label for="host-snmp-version">Versão do SNMP</label><div class="host-field"><select id="host-snmp-version" name="snmpVersion"><option value="1">SNMPv1</option><option value="2" selected>SNMPv2c</option><option value="3" disabled>SNMPv3 — indisponível nesta versão</option></select></div></div>
+            <div class="host-endpoint-field"><label for="host-community">Comunidade SNMP <span class="host-required" aria-hidden="true">*</span></label><div class="host-field"><input id="host-community" name="community" required maxlength="255" value="{$SNMP_COMMUNITY}" autocomplete="off" spellcheck="false"></div></div>
+          </div>
+          <div class="host-endpoint-field host-observations-field"><label for="host-description">Observações</label><div class="host-field"><textarea id="host-description" name="description" rows="4"></textarea></div></div>
+      </div></section>
+    </div>
+    <div id="host-auth" class="modal-form-sections" role="tabpanel" aria-labelledby="host-auth-tab" hidden>
+      <section aria-labelledby="host-auth-section-title">
+        <h3 id="host-auth-section-title" class="modal-section-title">Autenticação do app</h3>
+        <div class="host-section-fields">
+          <fieldset id="host-auth-fields" class="host-auth-fields">
+            <div class="host-auth-field host-auth-manufacturer"><label for="host-auth-manufacturer">Fabricante</label><select id="host-auth-manufacturer"><option value="">Selecione</option><option>MikroTik</option><option>Ubiquiti</option><option>Datacom</option><option>Cisco</option><option>Mimosa</option><option>Digistar</option></select></div>
+            <div id="host-auth-login-field" class="host-auth-field host-auth-user"><label id="host-auth-login-label" for="host-auth-login">Usuário</label><input id="host-auth-login" maxlength="255" autocomplete="off"></div>
+            <div class="host-auth-field host-auth-password"><label for="host-auth-password">Senha</label><div class="host-password-control"><input id="host-auth-password" type="password" maxlength="4096" autocomplete="new-password" aria-describedby="host-auth-password-help"><button id="host-auth-password-toggle" type="button" class="host-password-toggle" aria-label="Mostrar senha" aria-pressed="false"><svg th:replace="~{shell :: icon('eye')}"></svg></button></div><small id="host-auth-password-help">Informe a senha do equipamento.</small></div>
+            <div id="host-auth-ports" class="host-auth-ports">
+              <div id="host-auth-port-row" class="host-auth-field host-auth-port"><label id="host-auth-port-label" for="host-auth-port">Porta API</label><input id="host-auth-port" type="number" min="1" max="65535" value="8728" required></div>
+              <div id="host-auth-tls-row" class="host-auth-field host-auth-tls"><label for="host-auth-tls">API com TLS</label><div class="host-auth-tls-control"><input id="host-auth-tls" type="checkbox" role="switch" class="system-switch"></div></div>
+              <div id="host-ssh-port-row" class="host-auth-field"><label for="host-ssh-port">Porta SSH</label><input id="host-ssh-port" type="number" min="1" max="65535" step="1" value="22" required></div>
+              <div id="host-telnet-port-row" class="host-auth-field"><label for="host-telnet-port">Porta Telnet</label><input id="host-telnet-port" type="number" min="1" max="65535" step="1" value="23" required></div>
+            </div>
+          </fieldset>
+      </div></section>
+      <section aria-labelledby="host-backup-title">
+        <h3 id="host-backup-title" class="modal-section-title">Backup</h3>
+        <div class="host-section-fields">
           <fieldset id="host-backup-fields" class="host-auth-fields" disabled>
             <label class="host-stacked-switch" for="host-backup-enabled">
               <span>Realizar backup</span>
@@ -68,23 +78,43 @@
             </label>
             <div class="host-auth-field"><label for="host-backup-retention">Backups mantidos por host</label><input id="host-backup-retention" type="number" min="1" max="2147483647" step="1" value="5" required></div>
           </fieldset>
-        </th:block></section>
-        <section th:replace="~{design-system :: formSection('host-monitoring-title', 'Disponibilidade', 'activity', ~{host-dialog :: hostMonitoring})}"><th:block th:fragment="hostMonitoring">
+      </div></section>
+      <section aria-labelledby="host-monitoring-title">
+        <h3 id="host-monitoring-title" class="modal-section-title">Disponibilidade</h3>
+        <div class="host-section-fields">
           <label class="host-stacked-switch" for="host-availability-enabled">
             <span>Monitorar disponibilidade</span>
             <input id="host-availability-enabled" type="checkbox" role="switch" class="system-switch" checked>
           </label>
-        </th:block></section>
-      </div>
+      </div></section>
     </div>
-    <footer class="form-dialog-footer settings-actions"><button id="host-delete" class="system-button system-button-danger" type="button" hidden><svg th:replace="~{shell :: icon('trash-2')}"></svg>Excluir host</button><button id="host-auth-test" type="button" class="system-button" hidden><svg th:replace="~{shell :: icon('refresh')}"></svg>Testar conexão</button><button id="host-cancel" class="system-button" type="button"><svg th:replace="~{shell :: icon('close')}"></svg>Cancelar</button><button id="host-save" class="system-button system-button-primary" type="submit"><svg th:replace="~{shell :: icon('check')}"></svg><span id="host-save-label">Salvar</span></button></footer>
-  </form>
-</th:block></dialog>
-<dialog th:replace="~{design-system :: formDialog('host-discard-dialog', 'host-discard-title', 'host-discard-description', ~{host-dialog :: hostDiscard})}"><th:block th:fragment="hostDiscard">
-  <div class="form-dialog-frame"><header class="form-dialog-header"><h2 id="host-discard-title">Descartar alterações?</h2></header><div class="form-dialog-content"><p id="host-discard-description">Existem alterações não salvas. Deseja fechar o formulário e descartá-las?</p></div><footer class="form-dialog-footer settings-actions"><button id="host-discard-cancel" type="button" class="system-button">Continuar editando</button><button id="host-discard-confirm" type="button" class="system-button">Descartar alterações</button></footer></div>
-</th:block></dialog>
-<dialog th:replace="~{design-system :: formDialog('host-delete-dialog', 'host-delete-title', 'host-delete-description', ~{host-dialog :: hostDelete})}"><th:block th:fragment="hostDelete">
-  <div class="form-dialog-frame"><header class="form-dialog-header"><h2 id="host-delete-title">Excluir host?</h2></header><div class="form-dialog-content"><p id="host-delete-description">O host <strong id="host-delete-name"></strong> será excluído do app e do Zabbix, incluindo seus itens, triggers e histórico. Esta ação não pode ser desfeita.</p></div><footer class="form-dialog-footer settings-actions"><button id="host-delete-cancel" type="button" class="system-button">Cancelar</button><button id="host-delete-confirm" type="button" class="system-button system-button-danger"><svg th:replace="~{shell :: icon('trash-2')}"></svg><span id="host-delete-label">Excluir no Zabbix</span></button></footer></div>
-</th:block></dialog>
+  </div>
+  <th:block th:fragment="hostActions">
+    <button id="host-delete" class="system-button system-button-danger" type="button" hidden><svg th:replace="~{shell :: icon('trash-2')}"></svg>Excluir host</button><button id="host-auth-test" type="button" class="system-button" hidden><svg th:replace="~{shell :: icon('refresh')}"></svg>Testar conexão</button>
+    <button th:replace="~{design-system :: modalButton('host-cancel', null, 'Cancelar', 'close', false, false)}"></button>
+    <button th:replace="~{design-system :: modalButton('host-save', 'host-save-label', 'Salvar', 'check', true, false)}"></button>
+  </th:block>
+</dialog>
+<dialog th:replace="~{design-system :: standardModal('host-discard-dialog', null, 'Descartar alterações?',
+    null, 'host-discard-close', null, ~{},
+    null, ~{host-dialog :: hostDiscardBody}, null, ~{host-dialog :: hostDiscardActions})}">
+  <div th:fragment="hostDiscardBody" class="modal-content-inset modal-form-sections">
+    <p id="host-discard-description">Existem alterações não salvas. Deseja fechar o formulário e descartá-las?</p>
+  </div>
+  <th:block th:fragment="hostDiscardActions">
+    <button id="host-discard-cancel" type="button" class="system-button">Continuar editando</button><button id="host-discard-confirm" type="button" class="system-button">Descartar alterações</button>
+  </th:block>
+</dialog>
+<dialog th:replace="~{design-system :: standardModal('host-delete-dialog', null, 'Excluir host?',
+    null, 'host-delete-close', null, ~{},
+    null, ~{host-dialog :: hostDeleteBody}, null, ~{host-dialog :: hostDeleteActions})}">
+  <div th:fragment="hostDeleteBody" class="modal-content-inset modal-form-sections">
+    <p id="host-delete-description">O host <strong id="host-delete-name"></strong> será excluído do app e do Zabbix, incluindo seus itens, triggers e histórico. Esta ação não pode ser desfeita.</p>
+  </div>
+  <th:block th:fragment="hostDeleteActions">
+    <button id="host-delete-confirm" type="button" class="system-button system-button-danger"><svg th:replace="~{shell :: icon('trash-2')}"></svg><span id="host-delete-label">Excluir no Zabbix</span></button>
+    <button th:replace="~{design-system :: modalButton('host-delete-cancel', null, 'Cancelar', 'close', false, false)}"></button>
+  </th:block>
+</dialog>
 </th:block>
 </body></html>

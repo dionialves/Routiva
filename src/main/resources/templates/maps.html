@@ -6,7 +6,7 @@
   <title>Mapas de rede • TraceOne</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <th:block th:replace="~{design-system :: base}"></th:block><link rel="stylesheet" href="/availability.css?v=20261127-table-states">
   <th:block th:replace="~{design-system :: picker}"></th:block>
-  <th:block th:replace="~{design-system :: dialogStyles}"></th:block><link rel="stylesheet" href="/single-picker.css?v=20261117-icon-picker"><link rel="stylesheet" href="/maps.css?v=20261127-table-states"><script src="/shell.js?v=20261129-submenu" defer></script><script src="/group-picker.js?v=20261120-disabled-options" defer></script><script src="/pop-summary.js?v=20261127-sort" defer></script><script src="/map-overview.js?v=20261115-present-states" defer></script><script src="/map-switch.js?v=20261125-pop" defer></script><script src="/map-links.js?v=20261124-line-appearance" defer></script><script src="/single-picker.js?v=20261117-icon-categories" defer></script><script src="/map-traffic.js?v=20261125-capacity-source" defer></script><script src="/map-connection-tooltip.js?v=20261125-capacity-source" defer></script><script src="/map-element-controls.js?v=20261125-scale-indicator" defer></script><script src="/group-link-interfaces.js?v=20261127-table-states" defer></script><link rel="stylesheet" href="/host-menu.css?v=20261117-host-actions"><script src="/host-menu.js?v=20261202-sidebar-icons" defer></script><script src="/maps.js?v=20261130-element-interfaces" defer></script>
+  <th:block th:replace="~{design-system :: dialogStyles}"></th:block><link rel="stylesheet" href="/single-picker.css?v=20261117-icon-picker"><link rel="stylesheet" href="/maps.css?v=20261203-standard-modal"><script src="/shell.js?v=20261129-submenu" defer></script><script src="/group-picker.js?v=20261120-disabled-options" defer></script><script src="/pop-summary.js?v=20261127-sort" defer></script><script src="/map-overview.js?v=20261115-present-states" defer></script><script src="/map-switch.js?v=20261125-pop" defer></script><script src="/map-links.js?v=20261124-line-appearance" defer></script><script src="/single-picker.js?v=20261117-icon-categories" defer></script><script src="/map-traffic.js?v=20261125-capacity-source" defer></script><script src="/map-connection-tooltip.js?v=20261125-capacity-source" defer></script><script src="/map-element-controls.js?v=20261125-scale-indicator" defer></script><script src="/group-link-interfaces.js?v=20261127-table-states" defer></script><link rel="stylesheet" href="/host-menu.css?v=20261117-host-actions"><script src="/host-menu.js?v=20261202-sidebar-icons" defer></script><script src="/maps.js?v=20261203-standard-modal" defer></script>
   <th:block th:replace="~{design-system :: filters}"></th:block>
 <th:block th:replace="~{design-system :: layout}"></th:block><th:block th:replace="~{design-system :: actions}"></th:block><th:block th:replace="~{host-dialog :: resources}"></th:block></head>
 <body class="availability-dashboard">
@@ -102,23 +102,23 @@
   </section>
   </section>
   <div id="page-status"><p id="status" role="status">Carregando mapas…</p></div>
-  <dialog th:replace="~{design-system :: formDialog('create-dialog', 'create-title', 'create-description', ~{maps :: create-dialog-content})}"><th:block th:fragment="create-dialog-content">
-    <form id="create-form" class="connection-form form-dialog-frame" novalidate>
-      <header th:replace="~{design-system :: modalHeader('create-title', 'Novo mapa', 'create-description', 'Dê um nome ao mapa para começar a organizar sua topologia.', 'map', 'close-create-header', 'Fechar criação do mapa')}"></header>
-      <div class="form-dialog-content">
+  <dialog th:replace="~{design-system :: standardModal('create-dialog', 'create-form', 'Novo mapa',
+    'Dê um nome ao mapa para começar a organizar sua topologia.', 'close-create-header', null, ~{},
+    null, ~{maps :: createBody}, 'create-error', ~{maps :: createActions})}">
+    <div th:fragment="createBody" class="modal-content-inset modal-form-sections">
       <label>Nome do mapa<input id="create-name" placeholder="Ex.: Backbone Oeste" required maxlength="120" autofocus aria-describedby="create-name-error">
         <small id="create-name-error"></small></label>
-      <p id="create-error" role="alert"></p>
-      </div>
-      <footer th:replace="~{design-system :: modalFooter(~{maps :: createDialogFooter})}"><th:block th:fragment="createDialogFooter"><div class="settings-actions"><button type="button" id="cancel-create" class="system-button"><svg class="system-button-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#close"></use></svg>Cancelar</button>
-        <button type="submit" id="submit-create" class="system-button system-button-primary"><svg class="system-button-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#plus"></use></svg><span id="submit-create-label">Criar mapa</span></button></div>
-      </th:block></footer>
-    </form>
-  </th:block></dialog>
-  <dialog th:replace="~{design-system :: formDialog('map-dialog', 'map-dialog-title', null, ~{maps :: map-dialog-content})}"><th:block th:fragment="map-dialog-content"><form class="connection-form form-dialog-frame" id="map-form">
-    <header th:replace="~{design-system :: modalHeader('map-dialog-title', 'Propriedades do mapa', null, null, null, 'close-map-header', 'Fechar propriedades do mapa')}"></header>
-    <div class="form-dialog-content">
-      <div class="form-dialog-section map-properties-fields">
+    </div>
+    <th:block th:fragment="createActions">
+      <button th:replace="~{design-system :: modalButton('cancel-create', null, 'Cancelar', 'close', false, false)}"></button>
+      <button th:replace="~{design-system :: modalButton('submit-create', 'submit-create-label', 'Criar mapa', 'plus', true, false)}"></button>
+    </th:block>
+  </dialog>
+  <dialog th:replace="~{design-system :: standardModal('map-dialog', 'map-form', 'Propriedades do mapa',
+    null, 'close-map-header', null, ~{},
+    null, ~{maps :: mapBody}, 'map-error', ~{maps :: mapActions})}">
+    <div th:fragment="mapBody" class="modal-content-inset modal-form-sections">
+      <div class="map-properties-fields">
         <label>Nome do mapa<input id="name" required maxlength="120"></label>
         <label>Severidade mínima dos incidentes
           <select id="minimum-severity">
@@ -145,62 +145,61 @@
           </select>
         </label>
       </div>
-      <p id="map-error" role="alert"></p>
     </div>
-    <footer th:replace="~{design-system :: modalFooter(~{maps :: mapDialogFooter})}">
-      <div th:fragment="mapDialogFooter" class="settings-actions">
-        <button type="button" id="close-map" class="system-button"><svg th:replace="~{shell :: icon('close')}"></svg>Cancelar</button>
-        <button type="submit" class="system-button system-button-primary map-primary"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#map-save-icon"/></svg>Salvar</button>
-      </div>
-    </footer>
-  </form></th:block></dialog>
-  <dialog th:replace="~{design-system :: formDialog('link-dialog', 'link-dialog-title', 'link-dialog-description', ~{maps :: link-dialog-content})}"><th:block th:fragment="link-dialog-content">
-    <form id="link-form" class="connection-form form-dialog-frame">
-      <header th:replace="~{design-system :: modalHeader('link-dialog-title', 'Configuração da conexão', 'link-dialog-description', 'Revise os equipamentos conectados, selecione as interfaces e defina o desenho visual da linha.', 'connection-line', 'close-link', 'Fechar')}"></header>
-      <div class="form-dialog-content link-config-content">
-        <section class="link-endpoints" aria-label="Equipamentos conectados">
-          <article th:replace="~{maps :: linkEndpoint('from', 'Início', 'play')}"></article>
-          <div class="link-endpoint-bridge" aria-hidden="true"><span></span></div>
-          <article th:replace="~{maps :: linkEndpoint('to', 'Fim', 'stop')}"></article>
-        </section>
-        <section class="form-dialog-section link-visual-panel" aria-labelledby="link-visual-title">
-          <h3 id="link-visual-title" class="form-dialog-section-title"><svg th:replace="~{shell :: icon('eye')}"></svg>Configuração visual</h3>
-          <div class="form-dialog-section-fields link-visual-layout">
-            <div class="link-visual-grid">
-              <label><span><svg th:replace="~{shell :: icon('layers')}"></svg>Categoria</span><select id="link-category"><option value="simple">Simples</option><option value="mapped">Interface Mapeada</option></select></label>
-              <label><span><svg th:replace="~{shell :: icon('connection-line')}"></svg>Tipo de linha</span><select id="link-dialog-type"><option value="straight">Linha reta</option><option value="corners">Linha reta com pontos</option><option value="smooth">Linha reta com pontos suavizados</option></select></label>
-              <label><span><svg th:replace="~{shell :: icon('curved-line')}"></svg>Estilo</span><select id="link-dialog-style"><option value="solid">Contínua simples</option><option value="dashed">Tracejada simples</option><option value="solid-pulses">Contínua com pulsos de luz</option><option value="dashed-pulses">Tracejada com pulsos de luz</option></select></label>
-            </div>
-            <svg id="link-preview" viewBox="0 0 800 140" role="img" aria-label="Pré-visualização da conexão"></svg>
+    <th:block th:fragment="mapActions">
+      <button th:replace="~{design-system :: modalButton('close-map', null, 'Cancelar', 'close', false, false)}"></button>
+      <button th:replace="~{design-system :: modalButton(null, null, 'Salvar', 'check', true, false)}"></button>
+    </th:block>
+  </dialog>
+  <dialog th:replace="~{design-system :: standardModal('link-dialog', 'link-form', 'Configuração da conexão',
+    'Revise os equipamentos conectados, selecione as interfaces e defina o desenho visual da linha.', 'close-link', null, ~{},
+    null, ~{maps :: linkBody}, null, ~{maps :: linkActions})}">
+    <div th:fragment="linkBody" class="modal-content-inset modal-form-sections">
+      <section class="link-endpoints" aria-label="Equipamentos conectados">
+        <article th:replace="~{maps :: linkEndpoint('from', 'Início', 'play')}"></article>
+        <div class="link-endpoint-bridge" aria-hidden="true"><span></span></div>
+        <article th:replace="~{maps :: linkEndpoint('to', 'Fim', 'stop')}"></article>
+      </section>
+      <section class="link-visual-panel" aria-labelledby="link-visual-title">
+        <h3 id="link-visual-title" class="modal-section-title">Configuração visual</h3>
+        <div class="map-section-fields link-visual-layout">
+          <div class="link-visual-grid">
+            <label><span><svg th:replace="~{shell :: icon('layers')}"></svg>Categoria</span><select id="link-category"><option value="simple">Simples</option><option value="mapped">Interface Mapeada</option></select></label>
+            <label><span><svg th:replace="~{shell :: icon('connection-line')}"></svg>Tipo de linha</span><select id="link-dialog-type"><option value="straight">Linha reta</option><option value="corners">Linha reta com pontos</option><option value="smooth">Linha reta com pontos suavizados</option></select></label>
+            <label><span><svg th:replace="~{shell :: icon('curved-line')}"></svg>Estilo</span><select id="link-dialog-style"><option value="solid">Contínua simples</option><option value="dashed">Tracejada simples</option><option value="solid-pulses">Contínua com pulsos de luz</option><option value="dashed-pulses">Tracejada com pulsos de luz</option></select></label>
           </div>
-        </section>
-        <section id="link-mapping" class="form-dialog-section" aria-labelledby="link-interfaces-title" hidden>
-          <h3 id="link-interfaces-title" class="form-dialog-section-title"><svg th:replace="~{shell :: icon('network-device')}"></svg>Interfaces da conexão</h3>
-          <div class="form-dialog-section-fields">
-            <p class="link-section-description">Selecione as interfaces utilizadas nesta conexão. Direção principal do tráfego: A → B.</p>
-            <div class="link-name-row"><label>Nome<input id="connection-name" maxlength="120"></label><button type="button" id="connection-retry" class="system-button"><svg th:replace="~{shell :: icon('refresh')}"></svg>Carregar interfaces</button></div>
-            <div class="link-interface-grid">
-              <div class="link-interface-field"><span>Interface A</span><small id="connection-host-a"></small>
-                <div id="connection-host-field-a" hidden><label id="connection-host-label-a" for="connection-host-select-a">Host do grupo</label><select id="connection-host-select-a"></select></div>
-                <label class="sr-only" for="connection-interface-a">Interface A</label><select id="connection-interface-a"></select></div>
-              <button type="button" id="swap-connection-endpoints" class="system-button system-button-icon-only" aria-label="Trocar lados A e B" title="Trocar lados A e B — direção principal A → B"><svg th:replace="~{shell :: icon('arrows-left-right')}"></svg></button>
-              <div class="link-interface-field"><span>Interface B</span><small id="connection-host-b"></small>
-                <div id="connection-host-field-b" hidden><label id="connection-host-label-b" for="connection-host-select-b">Host do grupo</label><select id="connection-host-select-b"></select></div>
-                <label class="sr-only" for="connection-interface-b">Interface B</label><select id="connection-interface-b"></select></div>
-            </div>
-          </div>
-        </section>
-        <p id="connection-message" role="status" aria-live="polite"></p>
-      </div>
-      <footer th:replace="~{design-system :: modalFooter(~{maps :: linkDialogActions})}"><div th:fragment="linkDialogActions" class="link-footer">
-        <button type="button" id="delete-link" class="system-button system-button-danger"><svg th:replace="~{shell :: icon('trash')}"></svg>Excluir</button>
-        <div class="link-footer-actions">
-          <button type="button" id="cancel-link" class="system-button"><svg th:replace="~{shell :: icon('close')}"></svg>Cancelar</button>
-          <button type="submit" id="save-link" class="system-button system-button-primary"><svg th:replace="~{shell :: icon('check')}"></svg><span id="save-link-label">Salvar</span></button>
+          <svg id="link-preview" viewBox="0 0 800 140" role="img" aria-label="Pré-visualização da conexão"></svg>
         </div>
-      </div></footer>
-    </form>
-  </th:block></dialog>
+      </section>
+      <section id="link-mapping" aria-labelledby="link-interfaces-title" hidden>
+        <h3 id="link-interfaces-title" class="modal-section-title">Interfaces da conexão</h3>
+        <div class="map-section-fields">
+          <p class="link-section-description">Selecione as interfaces utilizadas nesta conexão. Direção principal do tráfego: A → B.</p>
+          <div th:replace="~{design-system :: modalFieldAction('connection-name', 'Nome', ~{maps :: connectionNameControls})}">
+            <th:block th:fragment="connectionNameControls">
+              <input id="connection-name" maxlength="120">
+              <button type="button" id="connection-retry" class="system-button"><svg th:replace="~{shell :: icon('refresh')}"></svg>Carregar interfaces</button>
+            </th:block>
+          </div>
+          <div class="link-interface-grid">
+            <div class="link-interface-field"><span>Interface A</span><small id="connection-host-a"></small>
+              <div id="connection-host-field-a" hidden><label id="connection-host-label-a" for="connection-host-select-a">Host do grupo</label><select id="connection-host-select-a"></select></div>
+              <label class="sr-only" for="connection-interface-a">Interface A</label><select id="connection-interface-a"></select></div>
+            <button type="button" id="swap-connection-endpoints" class="system-button system-button-icon-only" aria-label="Trocar lados A e B" title="Trocar lados A e B — direção principal A → B"><svg th:replace="~{shell :: icon('arrows-left-right')}"></svg></button>
+            <div class="link-interface-field"><span>Interface B</span><small id="connection-host-b"></small>
+              <div id="connection-host-field-b" hidden><label id="connection-host-label-b" for="connection-host-select-b">Host do grupo</label><select id="connection-host-select-b"></select></div>
+              <label class="sr-only" for="connection-interface-b">Interface B</label><select id="connection-interface-b"></select></div>
+          </div>
+        </div>
+      </section>
+      <p id="connection-message" role="status" aria-live="polite"></p>
+    </div>
+    <th:block th:fragment="linkActions">
+      <button type="button" id="delete-link" class="system-button system-button-danger"><svg th:replace="~{shell :: icon('trash')}"></svg>Excluir</button>
+      <button th:replace="~{design-system :: modalButton('cancel-link', null, 'Cancelar', 'close', false, false)}"></button>
+      <button th:replace="~{design-system :: modalButton('save-link', 'save-link-label', 'Salvar', 'check', true, false)}"></button>
+    </th:block>
+  </dialog>
   <th:block th:remove="all">
     <article th:fragment="linkEndpoint(side, label, icon)" class="link-endpoint">
       <h3><svg th:replace="~{shell :: icon(${icon})}"></svg><span th:text="${label}"></span></h3>
@@ -214,28 +213,28 @@
       </div>
     </article>
   </th:block>
-  <dialog th:replace="~{design-system :: formDialog('element-dialog', 'element-title', 'element-description', ~{maps :: element-dialog-content})}"><th:block th:fragment="element-dialog-content">
-    <form class="connection-form form-dialog-frame" id="element-form">
-      <header th:replace="~{design-system :: modalHeader('element-title', 'Elemento do mapa', 'element-description', 'Configure as propriedades e a identificação do elemento na topologia.', null, 'close-element', 'Fechar')}"></header>
-      <div class="form-dialog-content element-config-content">
-        <section class="form-dialog-section element-panel element-identification" aria-labelledby="element-identification-title">
-          <h3 id="element-identification-title">Identificação</h3>
-          <div class="element-name-row">
-            <label>Nome *<input id="element-name" required></label>
-            <label>Posição do nome<select id="label-position"><option value="BELOW">Abaixo</option><option value="ABOVE">Acima</option><option value="LEFT">Esquerda</option><option value="RIGHT">Direita</option></select></label>
-          </div>
-          <div class="element-binding-row">
-            <label>Tipo *<select id="type"><option value="">Elemento livre</option><option value="host">Host</option><option value="group">Grupo de hosts</option></select></label>
-            <div id="group-field" hidden><span id="group-label">Selecionar grupo de hosts</span><select id="group" aria-labelledby="group-label"></select></div>
-            <label id="sub-map-field" hidden>Submapa<select id="sub-map"><option value="">Nenhum submapa</option></select></label>
-          </div>
-        </section>
-        <section class="form-dialog-section element-panel element-visual-config" aria-labelledby="element-icon-title">
-          <div class="element-icon-row">
-            <div>
-              <h3 id="element-icon-title">Ícone do elemento</h3>
-              <p>Selecione como o elemento será representado no mapa.</p>
-              <label><span class="sr-only">Ícone</span><select id="element-icon" aria-label="Ícone do elemento">
+  <dialog th:replace="~{design-system :: standardModal('element-dialog', 'element-form', 'Elemento do mapa',
+    'Configure as propriedades e a identificação do elemento na topologia.', 'close-element', null, ~{},
+    null, ~{maps :: elementBody}, null, ~{maps :: elementActions})}">
+    <div th:fragment="elementBody" class="modal-content-inset modal-form-sections">
+      <section class="element-panel element-identification" aria-labelledby="element-identification-title">
+        <h3 class="modal-section-title" id="element-identification-title">Identificação</h3>
+        <div class="element-name-row">
+          <label>Nome *<input id="element-name" required></label>
+          <label>Posição do nome<select id="label-position"><option value="BELOW">Abaixo</option><option value="ABOVE">Acima</option><option value="LEFT">Esquerda</option><option value="RIGHT">Direita</option></select></label>
+        </div>
+        <div class="element-binding-row">
+          <label>Tipo *<select id="type"><option value="">Elemento livre</option><option value="host">Host</option><option value="group">Grupo de hosts</option></select></label>
+          <div id="group-field" hidden><span id="group-label">Selecionar grupo de hosts</span><select id="group" aria-labelledby="group-label"></select></div>
+          <label id="sub-map-field" hidden>Submapa<select id="sub-map"><option value="">Nenhum submapa</option></select></label>
+        </div>
+      </section>
+      <section class="element-panel element-visual-config" aria-labelledby="element-icon-title">
+        <div class="element-icon-row">
+          <div>
+            <h3 class="modal-section-title" id="element-icon-title">Ícone do elemento</h3>
+            <p>Selecione como o elemento será representado no mapa.</p>
+            <label><span class="sr-only">Ícone</span><select id="element-icon" aria-label="Ícone do elemento">
                 <option value="circle" data-bindings="group free" data-shape="circle" data-description="Representação simples.">Círculo</option>
                 <option value="tower-server" data-bindings="host group free" data-image="/map-assets/tower-server.webp?v=20261120-server-cutouts" data-description="Servidor em torre.">Servidor em torre</option>
                 <option value="battery" data-bindings="host group free" data-image="/map-assets/battery.webp?v=20261120-battery" data-description="Bateria com indicador de ping.">Bateria</option>
@@ -246,85 +245,80 @@
                 <option value="switch" data-bindings="host free" data-image="/map-assets/switch.svg?v=20261120-optimized" data-description="Equipamento com representação de interfaces.">Switch</option>
                 <option value="sector-radio" data-bindings="host" data-image="/map-assets/sector-radio.webp?v=20261123-sector" data-description="Antena setorial com rádio, LED de ping e conexão Wireless invisível.">Antena setorial</option>
                 <option value="radio" data-bindings="host" data-image="/map-assets/radio.svg?v=20261120-optimized" data-description="Rádio com LED de ping e até 4 interfaces, sendo uma Wireless.">Rádio</option>
-              </select></label>
-            </div>
-            <div id="switch-color-field" hidden>
-              <label for="switch-color">Cor do switch</label>
-              <div class="element-switch-color-controls">
-                <input id="switch-color" type="color" value="#e0e3e8" aria-label="Cor do switch">
-                <button id="reset-switch-color" type="button" class="system-button" title="Restaurar cor original">Original</button>
-              </div>
+            </select></label>
+          </div>
+          <div id="switch-color-field" hidden>
+            <label for="switch-color">Cor do switch</label>
+            <div class="element-switch-color-controls">
+              <input id="switch-color" type="color" value="#e0e3e8" aria-label="Cor do switch">
+              <button id="reset-switch-color" type="button" class="system-button" title="Restaurar cor original">Original</button>
             </div>
           </div>
-          <p id="element-color-note">A cor do elemento acompanha o estado de monitoramento e os incidentes do Zabbix.</p>
-        </section>
-        <section id="element-interfaces" class="form-dialog-section element-panel" aria-labelledby="element-interfaces-title">
-          <div class="element-section-heading element-interfaces-heading">
-            <div><h3 id="element-interfaces-title">Interfaces</h3><p id="interfaces-enabled-description">Carregue as interfaces do Zabbix e revise conectores e capacidades.</p></div>
-            <div class="element-interface-actions">
-              <div id="element-interface-toggle" class="element-interface-toggle">
-                <label for="interfaces-enabled">Habilitar interfaces</label>
-                <input id="interfaces-enabled" type="checkbox" role="switch" class="system-switch" aria-describedby="interfaces-enabled-description" aria-controls="switch-config">
-              </div>
-              <div id="element-slot-actions" class="element-interface-actions" hidden>
-                <button type="button" id="load-switch-interfaces" class="system-button" title="Carregar as interfaces descobertas no Zabbix"><svg th:replace="~{shell :: icon('refresh')}"></svg>Carregar interfaces</button>
-                <button type="button" id="add-switch-slot" class="system-button"><svg th:replace="~{shell :: icon('plus')}"></svg>Adicionar slot</button>
-              </div>
+        </div>
+        <p id="element-color-note">A cor do elemento acompanha o estado de monitoramento e os incidentes do Zabbix.</p>
+      </section>
+      <section id="element-interfaces" class="element-panel" aria-labelledby="element-interfaces-title">
+        <div class="element-section-heading element-interfaces-heading">
+          <div><h3 class="modal-section-title" id="element-interfaces-title">Interfaces</h3><p id="interfaces-enabled-description">Carregue as interfaces do Zabbix e revise conectores e capacidades.</p></div>
+          <div class="element-interface-actions">
+            <div id="element-interface-toggle" class="element-interface-toggle">
+              <label for="interfaces-enabled">Habilitar interfaces</label>
+              <input id="interfaces-enabled" type="checkbox" role="switch" class="system-switch" aria-describedby="interfaces-enabled-description" aria-controls="switch-config">
+            </div>
+            <div id="element-slot-actions" class="element-interface-actions" hidden>
+              <button type="button" id="load-switch-interfaces" class="system-button" title="Carregar as interfaces descobertas no Zabbix"><svg th:replace="~{shell :: icon('refresh')}"></svg>Carregar interfaces</button>
+              <button type="button" id="add-switch-slot" class="system-button"><svg th:replace="~{shell :: icon('plus')}"></svg>Adicionar slot</button>
             </div>
           </div>
-          <fieldset id="switch-config" hidden>
-            <legend class="sr-only">Slots de interfaces</legend>
-            <div class="element-slot-table-scroll" role="region" aria-label="Slots de interfaces" tabindex="0">
-              <table th:replace="~{design-system :: dataTableContent('element-slot-table', ~{maps :: slotSections})}"><th:block th:fragment="slotSections"><thead><tr><th scope="col">Slot</th><th scope="col">Nome</th><th scope="col">Conector</th><th scope="col">Capacidade</th><th scope="col">Portas</th><th scope="col" data-sort-disabled><span class="sr-only">Ações</span></th></tr></thead><tbody id="switch-slots"></tbody></th:block></table>
-            </div><nav th:replace="~{design-system :: tablePagination('Paginação dos slots', 'slots-pagination', 'slots', 'switch-slots', 50)}"></nav>
-            <p id="interface-load-status" role="status" aria-live="polite"></p>
-          </fieldset>
-        </section>
-        <section id="group-link-interfaces" class="form-dialog-section" hidden aria-labelledby="group-link-title">
-          <div class="element-section-heading"><div>
-            <h3 id="group-link-title" class="form-dialog-section-title">Interfaces habilitadas para enlaces</h3>
+        </div>
+        <fieldset id="switch-config" hidden>
+          <legend class="sr-only">Slots de interfaces</legend>
+          <div class="element-slot-table-scroll" role="region" aria-label="Slots de interfaces" tabindex="0">
+            <table th:replace="~{design-system :: dataTableContent('element-slot-table', ~{maps :: slotSections})}"><th:block th:fragment="slotSections"><thead><tr><th scope="col">Slot</th><th scope="col">Nome</th><th scope="col">Conector</th><th scope="col">Capacidade</th><th scope="col">Portas</th><th scope="col" data-sort-disabled><span class="sr-only">Ações</span></th></tr></thead><tbody id="switch-slots"></tbody></th:block></table>
+          </div><nav th:replace="~{design-system :: tablePagination('Paginação dos slots', 'slots-pagination', 'slots', 'switch-slots', 10)}"></nav>
+          <p id="interface-load-status" role="status" aria-live="polite"></p>
+        </fieldset>
+      </section>
+      <section id="group-link-interfaces" hidden aria-labelledby="group-link-title">
+        <div class="element-section-heading"><div>
+            <h3 id="group-link-title" class="modal-section-title">Interfaces habilitadas para enlaces</h3>
             <p>Adicione interfaces dos hosts deste grupo. Um host pode aparecer várias vezes, com interfaces diferentes.</p>
           </div><button id="group-link-open" type="button" class="system-button" aria-expanded="false" aria-controls="group-link-editor"><svg class="system-button-icon" aria-hidden="true"><use href="/icons.svg#plus"/></svg>Adicionar interface</button></div>
-          <div id="group-link-editor" class="group-link-editor" hidden>
-            <h4>Nova interface</h4>
-            <div class="map-dimensions">
-              <div><label id="group-link-host-label" for="group-link-host">Host do grupo *</label><select id="group-link-host"></select></div>
-              <div><label id="group-link-interface-label" for="group-link-interface">Interface *</label><select id="group-link-interface" disabled><option value="">Selecione um host para carregar as interfaces</option></select></div>
-            </div>
-            <p id="group-link-feedback" role="status" aria-live="polite"></p>
-            <div class="group-link-editor-actions">
-              <button id="group-link-retry" type="button" class="system-button" hidden>Tentar novamente</button>
-              <button id="group-link-cancel" type="button" class="system-button"><svg class="system-button-icon" aria-hidden="true"><use href="/icons.svg#close"/></svg>Cancelar</button>
-              <button id="group-link-add" type="button" class="system-button system-button-primary" disabled><svg class="system-button-icon" aria-hidden="true"><use href="/icons.svg#plus"/></svg>Adicionar interface</button>
-            </div>
+        <div id="group-link-editor" class="group-link-editor" hidden>
+          <h4>Nova interface</h4>
+          <div class="map-dimensions">
+            <div><label id="group-link-host-label" for="group-link-host">Host do grupo *</label><select id="group-link-host"></select></div>
+            <div><label id="group-link-interface-label" for="group-link-interface">Interface *</label><select id="group-link-interface" disabled><option value="">Selecione um host para carregar as interfaces</option></select></div>
           </div>
-          <div class="element-slot-table-scroll" role="region" aria-label="Interfaces habilitadas" tabindex="0"><table th:replace="~{design-system :: dataTableContent('element-slot-table group-link-table', ~{maps :: groupLinkSections})}"><th:block th:fragment="groupLinkSections"><thead><tr><th scope="col">Host</th><th scope="col">Interface</th><th scope="col">Conector</th><th scope="col">Capacidade</th><th scope="col" data-sort-disabled>Ações</th></tr></thead><tbody id="group-link-rows"></tbody></th:block></table></div><nav th:replace="~{design-system :: tablePagination('Paginação das interfaces habilitadas', 'group-links-pagination', 'interfaces', 'group-link-rows', 50)}"></nav>
-          <p>As interfaces habilitadas serão disponibilizadas para criação de enlaces neste elemento.</p>
-          <p id="group-link-status" role="status" aria-live="polite"></p>
-        </section>
-        <p id="port-error" role="alert"></p>
-        <div class="element-detail-row">
-          <section class="form-dialog-section element-panel element-preview" aria-labelledby="preview-heading">
-            <div><h3 id="preview-heading">Pré-visualização</h3><p>Como o elemento será exibido no mapa.</p></div>
-            <svg id="node-preview" role="img" aria-label="Pré-visualização do elemento"></svg>
-          </section>
-          <section class="form-dialog-section element-panel element-observation" aria-labelledby="element-observation-title">
-            <h3><label id="element-observation-title" for="element-observation">Observação</label></h3>
-            <textarea id="element-observation" rows="4"></textarea>
-          </section>
+          <p id="group-link-feedback" role="status" aria-live="polite"></p>
+          <div class="group-link-editor-actions">
+            <button id="group-link-retry" type="button" class="system-button" hidden>Tentar novamente</button>
+            <button id="group-link-cancel" type="button" class="system-button"><svg class="system-button-icon" aria-hidden="true"><use href="/icons.svg#close"/></svg>Cancelar</button>
+            <button id="group-link-add" type="button" class="system-button system-button-primary" disabled><svg class="system-button-icon" aria-hidden="true"><use href="/icons.svg#plus"/></svg>Adicionar interface</button>
+          </div>
         </div>
+        <div class="element-slot-table-scroll" role="region" aria-label="Interfaces habilitadas" tabindex="0"><table th:replace="~{design-system :: dataTableContent('element-slot-table group-link-table', ~{maps :: groupLinkSections})}"><th:block th:fragment="groupLinkSections"><thead><tr><th scope="col">Host</th><th scope="col">Interface</th><th scope="col">Conector</th><th scope="col">Capacidade</th><th scope="col" data-sort-disabled>Ações</th></tr></thead><tbody id="group-link-rows"></tbody></th:block></table></div><nav th:replace="~{design-system :: tablePagination('Paginação das interfaces habilitadas', 'group-links-pagination', 'interfaces', 'group-link-rows', 10)}"></nav>
+        <p>As interfaces habilitadas serão disponibilizadas para criação de enlaces neste elemento.</p>
+        <p id="group-link-status" role="status" aria-live="polite"></p>
+      </section>
+      <p id="port-error" role="alert"></p>
+      <div class="element-detail-row">
+        <section class="element-panel element-preview" aria-labelledby="preview-heading">
+          <div><h3 class="modal-section-title" id="preview-heading">Pré-visualização</h3><p>Como o elemento será exibido no mapa.</p></div>
+          <svg id="node-preview" role="img" aria-label="Pré-visualização do elemento"></svg>
+        </section>
+        <section class="element-panel element-observation" aria-labelledby="element-observation-title">
+          <h3 class="modal-section-title"><label id="element-observation-title" for="element-observation">Observação</label></h3>
+          <textarea id="element-observation" rows="4"></textarea>
+        </section>
       </div>
-      <footer th:replace="~{design-system :: modalFooter(~{maps :: elementDialogFooter})}">
-        <th:block th:fragment="elementDialogFooter">
-          <button type="button" id="remove" class="system-button system-button-danger"><svg th:replace="~{shell :: icon('trash-2')}"></svg>Excluir</button>
-          <div class="element-footer-confirm">
-            <button type="button" id="cancel-element" class="system-button"><svg th:replace="~{shell :: icon('close')}"></svg>Cancelar</button>
-            <button type="submit" class="system-button system-button-primary"><svg th:replace="~{shell :: icon('check')}"></svg>Salvar</button>
-          </div>
-        </th:block>
-      </footer>
-    </form>
-  </th:block></dialog>
+    </div>
+    <th:block th:fragment="elementActions">
+      <button type="button" id="remove" class="system-button system-button-danger"><svg th:replace="~{shell :: icon('trash-2')}"></svg>Excluir</button>
+      <button th:replace="~{design-system :: modalButton('cancel-element', null, 'Cancelar', 'close', false, false)}"></button>
+      <button th:replace="~{design-system :: modalButton(null, null, 'Salvar', 'check', true, false)}"></button>
+    </th:block>
+  </dialog>
 <template id="map-host-incidents-table">
   <div th:replace="~{design-system :: dataTableRegion('Últimos 5 incidentes', ~{maps :: hostIncidentSections}, 'host-incident-table', 'host-incident-scroll', null, false)}">
     <th:block th:fragment="hostIncidentSections">

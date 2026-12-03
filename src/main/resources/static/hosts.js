@@ -61,6 +61,7 @@
   const $ = id => document.getElementById(id);
   const form = $('host-form'), dialog = $('host-dialog');
   if (!form || window.HostConfiguration) return;
+  form.noValidate = true;
   const hasList = Boolean($('hosts-rows'));
   const field = name => form.elements.namedItem(name);
   const filterStorageKey = 'routiva.hosts.filters';
@@ -486,7 +487,7 @@
     if (busy || !options) return;
     current = host; opener = trigger; form.reset(); hideAuthPassword(); clearErrors();
     $('host-dialog-title').textContent = host ? 'Editar host' : 'Novo host';
-    $('host-dialog-description').textContent = host ? 'Altere os dados do host e salve as alterações no Zabbix.'
+    $('host-dialog-subtitle').textContent = host ? 'Altere os dados do host e salve as alterações no Zabbix.'
       : 'O novo host será cadastrado no Zabbix ao salvar.';
     $('host-delete').hidden = !host || !host.editable;
     $('host-general').querySelectorAll('input, select, textarea, button').forEach(control => { control.disabled = Boolean(host && !host.editable); });
@@ -554,6 +555,7 @@
   });
   const cancelDiscard = () => { discardDialog.close(); closeTrigger?.focus(); };
   $('host-discard-cancel').addEventListener('click', cancelDiscard);
+  $('host-discard-close').addEventListener('click', cancelDiscard);
   discardDialog.addEventListener('cancel', event => { event.preventDefault(); cancelDiscard(); });
   $('host-discard-confirm').addEventListener('click', () => { discardDialog.close(); closeNow(); });
   $('host-delete').addEventListener('click', () => {
@@ -563,6 +565,7 @@
   });
   const cancelDelete = () => { if (!busy) { deleteDialog.close(); $('host-delete').focus(); } };
   $('host-delete-cancel').addEventListener('click', cancelDelete);
+  $('host-delete-close').addEventListener('click', cancelDelete);
   deleteDialog.addEventListener('cancel', event => { event.preventDefault(); cancelDelete(); });
   $('host-delete-confirm').addEventListener('click', async () => {
     if (busy || !current) return;
