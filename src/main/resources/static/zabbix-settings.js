@@ -177,13 +177,22 @@ if (typeof document !== 'undefined') document.addEventListener('DOMContentLoaded
       globalThis.TableState?.done('host-list');
     } catch (error) { globalThis.TableState?.error('host-list', error.message); connection('error', 'Falha de conexão'); throw error; }
   }
+  function confirmServerChange() {
+    const dialog = $('zabbix-server-change-dialog');
+    dialog.returnValue = '';
+    dialog.showModal();
+    return new Promise(resolve => {
+      dialog.addEventListener('close', () => resolve(dialog.returnValue === 'confirm'), { once: true });
+    });
+  }
+  $('zabbix-server-change-close')?.addEventListener('click', () => $('zabbix-server-change-dialog').close());
   $('refresh-inventory').addEventListener('click', () => run(refresh));
   form.addEventListener('submit', event => {
     event.preventDefault();
     run(async () => {
       const previousUrl = form.dataset.savedUrl || form.elements.url.defaultValue;
       if (previousUrl !== form.elements.url.value.trim() && state.changes()
-        && !window.confirm('A troca de servidor descarta a seleção pendente. Continuar?')) return;
+        && !(await confirmServerChange())) return;
       const data = await request('conexao', new URLSearchParams(new FormData(form)));
       $('connection-feedback').textContent = data.message;
       form.elements.password.value = '';

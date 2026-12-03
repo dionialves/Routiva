@@ -274,7 +274,7 @@
     const version = ++logsVersion;
     logs = null; logPage = 0;
     for (const filter of logFilters) filter.checked = false;
-    $('execution-description').textContent = execution.taskLabel;
+    $('execution-dialog-subtitle').textContent = execution.taskLabel;
     $('execution-log-rows').replaceChildren();
     globalThis.TableState?.loading('execution-log-rows');
     $('execution-summary').hidden = true;
@@ -359,8 +359,8 @@
   }
   function updateTitle() {
     const choice = tasks.find(task => task.key === field('taskKey').value);
-    $('schedule-title').textContent = choice?.label || selected?.taskLabel || 'Novo agendamento';
-    $('schedule-description').textContent = field('taskKey').value === 'host-backup'
+    $('schedule-dialog-title').textContent = choice?.label || selected?.taskLabel || 'Novo agendamento';
+    $('schedule-dialog-subtitle').textContent = field('taskKey').value === 'host-backup'
       ? 'Configure a programação da tarefa de backup dos hosts.'
       : 'Configure a programação e acompanhe as execuções desta tarefa.';
   }
@@ -430,7 +430,7 @@
       if (!selected) {
         const taskKey = field('taskKey').value;
         const created = await request('/api', { taskKey, enabled: false, cron: cronFrom(form), parameters });
-        selected = { id: created.id, taskKey, taskLabel: $('schedule-title').textContent };
+        selected = { id: created.id, taskKey, taskLabel: $('schedule-dialog-title').textContent };
         showSchedule(selected);
         await load(true);
       }
@@ -444,17 +444,19 @@
   $('schedule-delete').addEventListener('click', () => {
     if (!selected || saving || deleting) return;
     pendingDelete = selected.id;
-    $('delete-schedule-title').textContent = `Excluir “${selected.taskLabel}”?`;
+    $('delete-schedule-dialog-title').textContent = `Excluir “${selected.taskLabel}”?`;
     deletion.showModal();
   });
-  $('delete-cancel').addEventListener('click', () => { if (!deleting) deletion.close(); });
+  for (const id of ['delete-cancel', 'delete-close']) {
+    $(id).addEventListener('click', () => { if (!deleting) deletion.close(); });
+  }
   deletion.addEventListener('cancel', event => { if (deleting) event.preventDefault(); });
   $('delete-confirm').addEventListener('click', async () => {
     if (deleting) return;
     deleting = true;
     syncActions();
     const confirm = $('delete-confirm');
-    confirm.disabled = true; $('delete-cancel').disabled = true;
+    confirm.disabled = true; $('delete-cancel').disabled = $('delete-close').disabled = true;
     confirm.classList.add('system-button-loading');
     confirm.setAttribute('aria-busy', 'true');
     try {
@@ -466,7 +468,7 @@
     finally {
       deleting = false;
       syncActions();
-      confirm.disabled = false; $('delete-cancel').disabled = false;
+      confirm.disabled = false; $('delete-cancel').disabled = $('delete-close').disabled = false;
       confirm.classList.remove('system-button-loading');
       confirm.removeAttribute('aria-busy');
     }

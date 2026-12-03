@@ -5,7 +5,7 @@
   <th:block th:replace="~{shell :: security}"></th:block>
   <title>Usuários • TraceOne</title><link rel="icon" href="/favicon.svg">
   <th:block th:replace="~{design-system :: base}"></th:block><link rel="stylesheet" href="/availability.css?v=20261127-table-states">
-  <th:block th:replace="~{design-system :: filters}"></th:block><th:block th:replace="~{design-system :: layout}"></th:block><th:block th:replace="~{design-system :: actions}"></th:block><th:block th:replace="~{design-system :: dialogStyles}"></th:block><link rel="stylesheet" href="/users.css?v=20261127-table-review">
+  <th:block th:replace="~{design-system :: filters}"></th:block><th:block th:replace="~{design-system :: layout}"></th:block><th:block th:replace="~{design-system :: actions}"></th:block><th:block th:replace="~{design-system :: dialogStyles}"></th:block><link rel="stylesheet" href="/users.css?v=20261203-standard-modal">
   <script src="/shell.js?v=20261129-submenu" defer></script><script src="/users.js?v=20261127-table-states" defer></script>
 </head>
 <body class="availability-dashboard">
@@ -23,14 +23,15 @@
     <div th:replace="~{design-system :: dataTable('Usuários cadastrados', ~{users :: listSections})}"><th:block th:fragment="listSections"><thead><tr><th scope="col">Nome</th><th scope="col">Usuário</th><th scope="col">Perfil</th><th scope="col">Situação da senha</th><th scope="col">Último acesso</th></tr></thead><tbody id="users-rows"></tbody></th:block></div><nav th:replace="~{design-system :: tablePagination('Paginação dos usuários', 'users-pagination', 'usuários', 'users-rows', 50)}"></nav>
   </section>
 </main></div>
-<dialog th:replace="~{design-system :: formDialog('user-dialog', 'user-dialog-title', null, ~{users :: user-dialog-content})}"><th:block th:fragment="user-dialog-content">
-  <form id="user-form" class="connection-form form-dialog-frame">
-    <header th:replace="~{design-system :: modalHeader('user-dialog-title', 'Novo usuário', 'user-dialog-description', 'Cadastre o acesso e defina o perfil do usuário.', 'users-round', 'user-dialog-close', 'Fechar edição de usuário')}"></header>
-    <div class="form-dialog-content user-dialog-content">
-    <div class="user-details">
-      <label>Nome<input id="user-name" name="name" required maxlength="120" autocomplete="name" autofocus></label>
-      <label>Usuário<input id="user-username" name="username" required minlength="3" maxlength="64" pattern="[a-zA-Z0-9][a-zA-Z0-9.@+_\-]{2,63}" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="user-username-help"><small id="user-username-help">Use um e-mail ou nome de usuário de 3 a 64 caracteres: letras, números, ponto, @, +, hífen ou sublinhado.</small></label>
-      <label>Perfil<select id="user-role" name="role" required><option value="USER">Usuário normal</option><option value="ADMIN">Administrador</option></select></label>
+<dialog th:replace="~{design-system :: standardModal('user-dialog', 'user-form', 'Novo usuário', 'Cadastre o acesso e defina o perfil do usuário.', 'user-dialog-close',
+    null, ~{}, null, ~{users :: userBody}, 'user-error', ~{users :: userDialogFooter})}"></dialog>
+<th:block th:remove="all">
+<th:block th:fragment="userBody">
+<div class="user-dialog-content modal-outlined-controls">
+    <div class="user-details modal-form-sections">
+      <label class="modal-form-field">Nome<input id="user-name" name="name" required maxlength="120" autocomplete="name" autofocus></label>
+      <label class="modal-form-field">Usuário<input id="user-username" name="username" required minlength="3" maxlength="64" pattern="[a-zA-Z0-9][a-zA-Z0-9.@+_\-]{2,63}" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="user-username-help"><small id="user-username-help">Use um e-mail ou nome de usuário de 3 a 64 caracteres: letras, números, ponto, @, +, hífen ou sublinhado.</small></label>
+      <label class="modal-form-field">Perfil<select id="user-role" name="role" required><option value="USER">Usuário normal</option><option value="ADMIN">Administrador</option></select></label>
       <p class="user-profile-help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></svg><span>Administrador: acesso completo. Usuário normal: sem configurações, criação ou edição de mapas e importação de Access Points.</span></p>
       <section id="user-reset-confirm" hidden><p>Redefinir a senha encerra as sessões deste usuário e exige um novo código no próximo acesso.</p><button id="user-reset-confirm-button" class="system-button" type="button"><svg th:replace="~{shell :: icon('check')}"></svg><span>Confirmar redefinição</span></button><button id="user-reset-cancel" class="system-button" type="button"><svg th:replace="~{shell :: icon('close')}"></svg><span>Cancelar redefinição</span></button></section>
     </div>
@@ -41,10 +42,12 @@
       <p class="user-code-validity"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg><span>Válido por 24 horas.</span></p>
       <p id="user-code-status" role="status" aria-live="polite"></p>
     </section>
-    </div>
-    <p id="user-error" role="alert"></p>
-    </div>
-    <footer th:replace="~{design-system :: modalFooter(~{users :: userDialogFooter})}"><th:block th:fragment="userDialogFooter"><div class="settings-actions"><button id="user-reset" class="system-button" type="button" hidden><svg th:replace="~{shell :: icon('refresh')}"></svg><span>Redefinir senha</span></button><button id="user-cancel" class="system-button" type="button"><svg th:replace="~{shell :: icon('close')}"></svg><span id="user-cancel-label">Cancelar</span></button><button id="user-save" class="system-button system-button-primary" type="submit"><svg th:replace="~{shell :: icon('check')}"></svg><span>Salvar</span></button></div></th:block></footer>
-  </form>
-</th:block></dialog>
+</div>
+</th:block>
+<th:block th:fragment="userDialogFooter">
+<button id="user-reset" class="system-button" type="button" hidden><svg th:replace="~{shell :: icon('refresh')}"></svg><span>Redefinir senha</span></button>
+<button th:replace="~{design-system :: modalButton('user-cancel', 'user-cancel-label', 'Cancelar', 'close', false, false)}"></button>
+<button th:replace="~{design-system :: modalButton('user-save', null, 'Salvar', 'check', true, false)}"></button>
+</th:block>
+</th:block>
 </body></html>

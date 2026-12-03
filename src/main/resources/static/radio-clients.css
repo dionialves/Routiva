@@ -1,6 +1,16 @@
 .radio-clients-page .query-filter-row > .query-filter-field { flex:1 1 420px; max-width:640px; }
 .radio-clients-page { --data-table-min-width:1150px; }
 #radio-history { --data-table-min-width:760px; }
+#radio-history .system-data-table { table-layout:auto; }
+#radio-history .system-data-table tr > :nth-child(2) {
+  white-space:nowrap;
+  text-overflow:clip;
+}
+#radio-history .system-data-table tr > th:first-child {
+  width:190px;
+  white-space:nowrap;
+  text-overflow:clip;
+}
 #radio-rows tr:focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
 #radio-dialog [role=tabpanel]:focus-visible { outline:2px solid var(--focus); outline-offset:3px; }
 #radio-history .hosts-table tbody th small { display:block; max-width:360px; overflow:hidden; text-overflow:ellipsis; color:var(--muted); font-size:11px; font-weight:400; margin-top:5px; }

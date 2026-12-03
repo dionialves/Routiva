@@ -91,7 +91,7 @@
 #host-dialog .host-endpoint-buttons .system-button { flex:0 0 auto; height:40px; min-height:40px; }
 #host-dialog .host-snmp-settings-row { grid-template-columns:minmax(180px,.8fr) minmax(0,2.2fr); align-items:start; gap:20px; margin:0; min-width:0; }
 #host-dialog .host-observations-field { grid-column:1 / -1; }
-#host-dialog #host-description { width:100%; min-height:70px; height:70px; padding:9px 12px;  }
+#host-dialog #host-description { width:100%; min-height:140px; height:140px; padding:9px 12px; }
 #host-dialog .host-auth-fields { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px 20px; }
 #host-dialog .host-auth-field { display:grid; align-content:start; min-width:0; }
 #host-dialog .host-auth-field small { margin-top:6px; }

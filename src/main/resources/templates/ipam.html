@@ -11,15 +11,15 @@
   <link rel="stylesheet" href="/availability.css?v=30261127-table-states">
   <th:block th:replace="~{design-system :: filters}"></th:block>
   <th:block th:replace="~{design-system :: picker}"></th:block>
-  <link rel="stylesheet" href="/ipam.css?v=45">
+  <link rel="stylesheet" href="/ipam.css?v=50">
   <script src="/shell.js?v=20261129-submenu" defer></script>
   <script src="/group-picker.js" defer></script>
   <th:block th:if="${ipTab}">
     <link rel="stylesheet" href="/host-menu.css?v=20261117-host-actions">
     <script src="/host-menu.js?v=20261202-sidebar-icons" defer></script>
   </th:block>
-  <script src="/ipam.js?v=29" defer></script>
-  <script th:if="${view == 'prefix' and isAdmin}" src="/ipam-address-dialog.js?v=5" defer></script>
+  <script src="/ipam.js?v=30" defer></script>
+  <script th:if="${view == 'prefix' and isAdmin}" src="/ipam-address-dialog.js?v=6" defer></script>
   <th:block th:if="${ipTab and isAdmin}" th:insert="~{host-dialog :: resources}"></th:block>
 </head>
 <body class="availability-dashboard">
@@ -35,7 +35,6 @@
         <p class="eyebrow">IPAM</p>
         <div class="system-page-title">
           <h1 th:text="${title}"></h1>
-          <th:block th:replace="~{ipam-fragments :: prefixTitleStatus}"></th:block>
         </div>
         <p th:unless="${#strings.isEmpty(description)}" th:text="${description}"></p>
       </div>
@@ -71,7 +70,9 @@
       </div>
     </div>
 
-    <th:block th:replace="~{design-system :: breadcrumb('network', ${breadcrumbs})}"></th:block>
+    <th:block th:unless="${view == 'prefix'}">
+      <th:block th:replace="~{design-system :: breadcrumb('network', ${breadcrumbs})}"></th:block>
+    </th:block>
 
     <section th:unless="${view == 'prefix'}" class="card query-filter-bar" th:classappend="${view == 'prefixes' ? 'ipam-prefix-filters' : null}" aria-label="Pesquisar registros">
       <div class="query-filter-row">
@@ -110,7 +111,7 @@
     </section>
 
     <th:block th:if="${view == 'prefix'}">
-      <nav class="analysis-tabs ipam-detail-tabs" aria-label="Detalhes da rede" role="tablist">
+      <nav class="analysis-tabs analysis-tabs-standard ipam-detail-tabs" aria-label="Detalhes da rede" role="tablist">
         <a id="ipam-prefix-tab" role="tab" aria-controls="ipam-prefix-panel" th:tabindex="${!ipTab ? 0 : -1}"
            th:href="@{/ipam/redes/{id}(id=${detail.prefix.id})}" th:attr="aria-selected=${!ipTab}">Prefixo</a>
         <a id="ipam-addresses-tab" role="tab" aria-controls="ipam-addresses-panel" th:tabindex="${ipTab ? 0 : -1}"
@@ -176,7 +177,8 @@
 </div>
 
 <th:block th:if="${isAdmin or ipTab}">
-  <div th:replace="~{design-system :: modalDialog('ipam-dialog', 'ipam-dialog-title', null, ~{ipam-fragments :: editor}, 'app-modal-adaptive')}"></div>
+  <dialog th:replace="~{design-system :: standardModal('ipam-dialog', 'ipam-form', 'IPAM', null, 'ipam-close',
+      null, ~{}, null, ~{ipam-fragments :: editor}, 'ipam-error', ~{ipam-fragments :: editorActions})}"></dialog>
 </th:block>
 <th:block th:if="${view == 'prefix' and isAdmin}">
   <dialog th:replace="~{ipam-address-dialog :: dialog(${addressHosts}, ${detail.prefix.id})}"></dialog>

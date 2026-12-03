@@ -70,7 +70,7 @@ class ReportsPageTests {
             new HostRepository.BackupSummary("Roteador 01", 5, 1, 10800000L)));
         String html = mvc.perform(get("/relatorios")).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-        assertThat(html).contains("app-modal-adaptive", "aria-describedby=\"backup-summary-description\"",
+        assertThat(html).contains("app-modal-adaptive", "aria-describedby=\"backup-summary-dialog-subtitle\"",
                 "data-tone=\"neutral\"", "id=\"backup-summary-download\"")
             .doesNotContain("data-tone=\"missing\"");
     }

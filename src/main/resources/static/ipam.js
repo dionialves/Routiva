@@ -312,6 +312,7 @@
   const dialog = document.getElementById('ipam-dialog');
   if (!dialog) return;
   const form = document.getElementById('ipam-form');
+  const { prefixId, vlanId } = document.getElementById('ipam-editor-fields').dataset;
   const title = document.getElementById('ipam-dialog-title');
   const close = document.getElementById('ipam-close');
   const cancel = document.getElementById('ipam-cancel');
@@ -327,10 +328,10 @@
   const parentState = document.getElementById('ipam-parent-state');
   const origin = document.getElementById('ipam-address-origin');
   const paths = {
-    address: '/api/ipam/prefixes/' + form.dataset.prefixId + '/addresses',
+    address: '/api/ipam/prefixes/' + prefixId + '/addresses',
     vlan: '/api/ipam/vlans',
     prefix: '/api/ipam/prefixes',
-    membership: '/api/ipam/vlans/' + form.dataset.vlanId + '/interfaces',
+    membership: '/api/ipam/vlans/' + vlanId + '/interfaces',
   };
   const titles = {
     vlan: ['Nova VLAN', 'Editar VLAN'],
@@ -448,14 +449,12 @@
   function showError(message) {
     error.textContent = message;
     error.hidden = !message;
-    if (message) form.querySelector('.form-dialog-content').scrollTop = error.offsetTop;
   }
 
   document.addEventListener('click', event => {
     const button = event.target.closest('[data-ipam-edit]');
     if (!button || busy) return;
     kind = button.dataset.ipamEdit;
-    form.classList.toggle('ipam-section-editor', kind === 'prefix' || kind === 'vlan');
     parentId = button.dataset.parentId;
     id = button.dataset.id;
     form.reset();

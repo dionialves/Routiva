@@ -8,11 +8,10 @@
   <th:block th:replace="~{design-system :: layout}"></th:block>
   <th:block th:replace="~{design-system :: actions}"></th:block>
   <th:block th:replace="~{design-system :: dialogStyles}"></th:block>
-  <th:block th:replace="~{design-system :: analysisDialogStyles}"></th:block>
   <link rel="stylesheet" href="/availability.css?v=20261127-table-states">
-  <link rel="stylesheet" href="/task-scheduler.css?v=20261127-table-density">
+  <link rel="stylesheet" href="/task-scheduler.css?v=20261203-standard-modal">
   <script src="/shell.js?v=20261129-submenu" defer></script>
-  <script src="/task-scheduler.js?v=20261127-sort" defer></script>
+  <script src="/task-scheduler.js?v=20261203-standard-modal" defer></script>
 </head>
 <body class="availability-dashboard">
 <aside th:replace="~{shell :: sidebar('scheduler')}"></aside>
@@ -41,13 +40,21 @@
     <nav th:replace="~{design-system :: tablePagination('Paginação de agendamentos', 'schedule-pagination', 'registros', 'schedule-rows', null)}"></nav>
   </section>
 </main></div>
-<dialog th:replace="~{design-system :: analysisDialog('schedule-dialog', 'schedule-title', 'schedule-description', ~{task-scheduler :: scheduleContent})}"><th:block th:fragment="scheduleContent">
-  <div class="analysis-dialog-layout">
-  <header class="analysis-header"><div class="analysis-title"><span class="analysis-title-icon"><svg th:replace="~{shell :: icon('calendar-days')}"></svg></span><div><h2 id="schedule-title">Agendamento</h2><p id="schedule-description">Dados do agendamento e histórico de execuções.</p></div></div><button id="schedule-close" type="button" class="system-button system-button-icon-only" aria-label="Fechar agendamento"><svg th:replace="~{shell :: icon('close')}"></svg></button></header>
-  <div class="analysis-tabs" role="tablist" aria-label="Agendamento"><button type="button" id="schedule-data-tab" role="tab" aria-selected="true" aria-controls="schedule-data"><svg th:replace="~{shell :: icon('file')}"></svg><span><strong>Dados do agendamento</strong></span></button><button type="button" id="schedule-history-tab" role="tab" tabindex="-1" aria-selected="false" aria-controls="schedule-history"><svg th:replace="~{shell :: icon('chart-line')}"></svg><span><strong>Histórico de execuções</strong></span></button></div>
-  <section id="schedule-data" class="analysis-body" role="tabpanel" aria-labelledby="schedule-data-tab" tabindex="0">
-  <form id="schedule-form" class="connection-form">
-    <div class="schedule-task-field">
+<dialog th:replace="~{design-system :: standardModal('schedule-dialog', null, 'Agendamento', 'Dados do agendamento e histórico de execuções.', 'schedule-close',
+    'Agendamento', ~{task-scheduler :: scheduleTabs}, null, ~{task-scheduler :: scheduleBody}, null, ~{task-scheduler :: scheduleActions})}"></dialog>
+<dialog th:replace="~{design-system :: standardModal('execution-dialog', null, 'Logs da execução', 'Detalhes da execução.', 'execution-close',
+    null, ~{}, null, ~{task-scheduler :: executionBody}, null, ~{task-scheduler :: executionActions})}"></dialog>
+<dialog th:replace="~{design-system :: standardModal('delete-schedule-dialog', null, 'Excluir agendamento?', null, 'delete-close',
+    null, ~{}, null, ~{task-scheduler :: deleteBody}, null, ~{task-scheduler :: deleteActions})}"></dialog>
+<th:block th:remove="all">
+<th:block th:fragment="scheduleTabs">
+<button th:replace="~{design-system :: modalTab('schedule-data-tab', 'schedule-data', 'Dados do agendamento', true)}"></button>
+<button th:replace="~{design-system :: modalTab('schedule-history-tab', 'schedule-history', 'Histórico de execuções', false)}"></button>
+</th:block>
+<th:block th:fragment="scheduleBody">
+<section id="schedule-data" class="modal-form-sections" role="tabpanel" aria-labelledby="schedule-data-tab" tabindex="0">
+  <form id="schedule-form" class="modal-form-sections modal-outlined-controls">
+    <div class="modal-form-field">
       <label for="schedule-task">Tarefa</label>
       <select id="schedule-task" name="taskKey" required>
         <option value="">Selecione uma tarefa</option>
@@ -61,37 +68,24 @@
     <th:block th:replace="~{task-scheduler :: cronField('month', 'Mês', 1, 12, '1–12', 'calendar-days')}"></th:block>
     <th:block th:replace="~{task-scheduler :: cronField('dayOfWeek', 'Dia da semana', 0, 6, '0 = dom, 1 = seg, …, 6 = sáb', 'calendar-days')}"></th:block>
   </form></section>
-  <section id="schedule-history" class="analysis-body" role="tabpanel" aria-labelledby="schedule-history-tab" tabindex="0" hidden>
-    <h2 id="history-title">Histórico de execuções</h2>
+  <section id="schedule-history" class="modal-form-sections" role="tabpanel" aria-labelledby="schedule-history-tab" tabindex="0" hidden>
+    <h3 id="history-title" class="modal-section-title">Histórico de execuções</h3>
     <p id="history-feedback" role="status" aria-live="polite"></p>
     <div th:replace="~{design-system :: dataTable('Histórico de execuções', ~{task-scheduler :: historySections})}"><th:block th:fragment="historySections">
       <thead><tr><th scope="col">Horário previsto</th><th scope="col">Início</th><th scope="col">Término</th><th scope="col">Status</th></tr></thead><tbody id="execution-rows"></tbody>
     </th:block></div>
     <nav th:replace="~{design-system :: tablePagination('Páginas do histórico', 'history-pagination', 'registros', 'execution-rows', null)}"></nav>
   </section>
-  <footer class="analysis-footer">
-    <div class="settings-actions">
-      <button id="schedule-delete" type="button" class="system-button system-button-danger" hidden><svg th:replace="~{shell :: icon('trash')}"></svg>Excluir</button>
-    </div>
-    <div class="settings-actions">
-      <button id="schedule-cancel" type="button" class="system-button"><svg th:replace="~{shell :: icon('close')}"></svg>Cancelar</button>
-      <button id="schedule-run" type="button" class="system-button"><svg th:replace="~{shell :: icon('play')}"></svg>Executar agora</button>
-      <button id="schedule-save" form="schedule-form" type="submit" class="system-button system-button-primary"><svg th:replace="~{shell :: icon('check')}"></svg>Salvar</button>
-    </div>
-  </footer>
-  </div>
-</th:block></dialog>
-<dialog th:replace="~{design-system :: analysisDialog('execution-dialog', 'execution-title', 'execution-description', ~{task-scheduler :: executionContent})}">
-  <th:block th:fragment="executionContent">
-    <div class="analysis-dialog-layout">
-      <header class="analysis-header">
-        <div class="analysis-title"><span class="analysis-title-icon"><svg th:replace="~{shell :: icon('calendar-days')}"></svg></span>
-          <div><h2 id="execution-title">Logs da execução</h2><p id="execution-description">Detalhes da execução.</p></div>
-        </div>
-        <button id="execution-close" type="button" class="system-button system-button-icon-only" aria-label="Fechar logs da execução"><svg th:replace="~{shell :: icon('close')}"></svg></button>
-      </header>
-      <section class="analysis-body">
-        <p id="execution-feedback" role="status"></p>
+</th:block>
+<th:block th:fragment="scheduleActions">
+<button id="schedule-delete" type="button" class="system-button system-button-danger" hidden><svg th:replace="~{shell :: icon('trash')}"></svg>Excluir</button>
+<button id="schedule-cancel" type="button" class="system-button"><svg th:replace="~{shell :: icon('close')}"></svg>Cancelar</button>
+<button id="schedule-run" type="button" class="system-button"><svg th:replace="~{shell :: icon('play')}"></svg>Executar agora</button>
+<button id="schedule-save" form="schedule-form" type="submit" class="system-button system-button-primary"><svg th:replace="~{shell :: icon('check')}"></svg>Salvar</button>
+</th:block>
+<th:block th:fragment="executionBody">
+<div class="modal-form-sections modal-outlined-controls">
+<p id="execution-feedback" role="status"></p>
         <dl id="execution-summary" class="execution-summary" hidden>
           <div><dt><svg th:replace="~{shell :: icon('calendar-days')}"></svg>Horário previsto</dt><dd id="execution-scheduled"></dd></div>
           <div><dt><svg th:replace="~{shell :: icon('play')}"></svg>Início</dt><dd id="execution-started"></dd></div>
@@ -100,8 +94,8 @@
           <div><dt><svg th:replace="~{shell :: icon('layers')}"></svg>Resultado geral</dt><dd id="execution-result"></dd></div>
         </dl>
         <div id="execution-logs" hidden>
-          <h3>Logs por host</h3>
-          <div class="execution-log-filters" role="group" aria-labelledby="logs-filter-label">
+          <h3 class="modal-section-title">Logs por host</h3>
+          <div class="execution-log-filters modal-check-options" role="group" aria-labelledby="logs-filter-label">
             <span class="execution-log-filter-label" id="logs-filter-label"><svg th:replace="~{shell :: icon('filter')}"></svg>Resultado:</span>
             <label><input id="logs-filter-success" type="checkbox">Sucesso</label>
             <label><input id="logs-filter-failure" type="checkbox">Falha</label>
@@ -115,33 +109,20 @@
           </div>
           <nav th:replace="~{design-system :: tablePagination('Paginação dos logs', 'logs-pagination', 'registros', 'execution-log-rows', null)}"></nav>
         </div>
-      </section>
-      <footer class="analysis-footer">
-        <div class="settings-actions">
-          <button th:replace="~{design-system :: action('execution-export', 'download', 'Exportar logs')}"></button>
-          <button id="execution-dismiss" type="button" class="system-button"><svg th:replace="~{shell :: icon('close')}"></svg>Fechar</button>
-        </div>
-      </footer>
-    </div>
-  </th:block>
-</dialog>
-<dialog th:replace="~{design-system :: formDialog('delete-schedule-dialog', 'delete-schedule-title', 'delete-schedule-description', ~{task-scheduler :: deleteContent})}">
-  <th:block th:fragment="deleteContent">
-    <div class="form-dialog-frame">
-      <header class="form-dialog-header"><h2 id="delete-schedule-title">Excluir agendamento?</h2></header>
-      <div class="form-dialog-content"><p id="delete-schedule-description">O histórico será preservado. Uma execução já iniciada continuará até terminar.</p></div>
-      <footer th:replace="~{design-system :: modalFooter(~{task-scheduler :: deleteActions})}">
-        <th:block th:fragment="deleteActions">
-          <div class="settings-actions">
-            <button id="delete-cancel" type="button" class="system-button"><svg th:replace="~{shell :: icon('close')}"></svg>Cancelar</button>
-            <button id="delete-confirm" type="button" class="system-button system-button-danger"><svg th:replace="~{shell :: icon('trash')}"></svg>Excluir agendamento</button>
-          </div>
-        </th:block>
-      </footer>
-    </div>
-  </th:block>
-</dialog>
-<th:block th:remove="all"><div th:fragment="cronField(key, label, min, max, range, icon)" class="schedule-cron-field"
+</div>
+</th:block>
+<th:block th:fragment="executionActions">
+<button th:replace="~{design-system :: action('execution-export', 'download', 'Exportar logs')}"></button>
+<button th:replace="~{design-system :: modalButton('execution-dismiss', null, 'Fechar', 'close', false, false)}"></button>
+</th:block>
+<th:block th:fragment="deleteBody">
+<p class="modal-form-fit">O histórico será preservado. Uma execução já iniciada continuará até terminar.</p>
+</th:block>
+<th:block th:fragment="deleteActions">
+<button id="delete-confirm" type="button" class="system-button system-button-danger"><svg th:replace="~{shell :: icon('trash')}"></svg>Excluir agendamento</button>
+<button th:replace="~{design-system :: modalButton('delete-cancel', null, 'Cancelar', 'close', false, false)}"></button>
+</th:block>
+<div th:fragment="cronField(key, label, min, max, range, icon)" class="schedule-cron-field"
                role="group" th:attr="aria-labelledby=|schedule-${key}-label|">
   <div class="schedule-cron-title">
     <svg th:replace="~{shell :: icon(${icon})}"></svg>
@@ -157,5 +138,6 @@
     <input type="number" th:id="|schedule-${key}|" th:name="${key}" th:min="${min}" th:max="${max}"
            th:attr="aria-labelledby=|schedule-${key}-label|" step="1" disabled>
   </div>
-</div></th:block>
+</div>
+</th:block>
 </body></html>

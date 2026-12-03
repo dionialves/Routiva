@@ -4,8 +4,8 @@
   <th:block th:replace="~{shell :: security}"></th:block>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Integração Zabbix • TraceOne</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <th:block th:replace="~{design-system :: base}"></th:block><link rel="stylesheet" href="/zabbix-settings.css?v=20261127-sort">
-  <script src="/shell.js?v=20261129-submenu" defer></script><script src="/zabbix-import-results.js?v=20261127-no-sort" defer></script><script src="/zabbix-settings.js?v=20261127-no-sort" defer></script>
+  <th:block th:replace="~{design-system :: base}"></th:block><link rel="stylesheet" href="/zabbix-settings.css?v=20261203-standard-modal">
+  <script src="/shell.js?v=20261129-submenu" defer></script><script src="/zabbix-import-results.js?v=20261203-standard-modal" defer></script><script src="/zabbix-settings.js?v=20261203-standard-modal" defer></script>
 <th:block th:replace="~{design-system :: layout}"></th:block><th:block th:replace="~{design-system :: actions}"></th:block><th:block th:replace="~{design-system :: dialogStyles}"></th:block></head>
 <body>
 <aside th:replace="~{shell :: sidebar('settings')}"></aside>
@@ -69,5 +69,24 @@
     <div class="zabbix-actions"><div class="selection-action-summary"><svg th:replace="~{shell :: icon('monitor')}"></svg><div><strong id="selection-count" role="status"></strong><small id="selection-changes"></small></div></div><button id="cancel-selection" type="button" class="system-button"><svg class="system-button-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#close"></use></svg>Cancelar alterações</button><button id="save-selection" type="button" class="system-button system-button-primary button-primary"><svg th:replace="~{shell :: icon('download')}"></svg><span id="save-selection-text">Salvar e importar</span></button></div>
   </section>
 </main></div>
-<dialog th:replace="~{design-system :: modalDialog('import-details', 'import-details-title', null, ~{zabbix-settings :: import-details-modal-content}, 'import-details')}"><th:block th:fragment="import-details-modal-content"><div class="import-detail-heading"><h2 id="import-details-title">Detalhes do resultado</h2><form method="dialog"><button type="submit" class="system-button system-button-icon-only" aria-label="Fechar detalhes"><svg th:replace="~{shell :: icon('close')}"></svg></button></form></div><dl id="import-detail-fields"></dl></th:block></dialog>
+<dialog th:replace="~{design-system :: standardModal('import-details', null, 'Detalhes do resultado', null, 'import-details-close',
+    null, ~{}, null, ~{zabbix-settings :: importDetailsBody}, null, ~{zabbix-settings :: importDetailsActions})}"></dialog>
+<dialog th:replace="~{design-system :: standardModal('zabbix-server-change-dialog', null, 'Trocar servidor Zabbix?', null, 'zabbix-server-change-close',
+    null, ~{}, null, ~{zabbix-settings :: serverChangeBody}, null, ~{zabbix-settings :: serverChangeActions})}"></dialog>
+<th:block th:remove="all">
+<th:block th:fragment="importDetailsBody">
+<dl id="import-detail-fields" class="import-detail-fields"></dl>
+</th:block>
+<th:block th:fragment="importDetailsActions">
+<form method="dialog"><button type="submit" class="system-button"><svg th:replace="~{shell :: icon('close')}"></svg>Fechar</button></form>
+</th:block>
+<th:block th:fragment="serverChangeBody">
+  <p class="modal-form-fit">A troca de servidor descarta a seleção pendente de hosts.</p>
+  <form id="zabbix-server-change-form" method="dialog"></form>
+</th:block>
+<th:block th:fragment="serverChangeActions">
+  <button form="zabbix-server-change-form" type="submit" value="cancel" class="system-button"><svg th:replace="~{shell :: icon('close')}"></svg>Cancelar</button>
+  <button form="zabbix-server-change-form" type="submit" value="confirm" class="system-button system-button-primary"><svg th:replace="~{shell :: icon('check')}"></svg>Continuar</button>
+</th:block>
+</th:block>
 </body></html>

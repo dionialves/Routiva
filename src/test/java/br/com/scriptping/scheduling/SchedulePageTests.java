@@ -23,7 +23,7 @@ class SchedulePageTests {
     @Test void rendersSharedComponentsOnceAndExplainsEmptyCatalog() throws Exception {
         when(catalog.choices()).thenReturn(List.of());
         String html = mvc.perform(get("/configuracao/agendador")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-        assertThat(html).contains("Agendador de tarefas", "Nenhuma tarefa disponível", "hosts-table", "analysis-dialog", "analysis-tabs", "analysis-body", "analysis-footer");
+        assertThat(html).contains("Agendador de tarefas", "Nenhuma tarefa disponível", "hosts-table", "standard-modal", "analysis-tabs analysis-tabs-standard", "form-dialog-content", "form-dialog-footer");
         for (String id : List.of("schedule-dialog", "schedule-form", "schedule-rows", "execution-rows", "delete-schedule-dialog", "schedule-data", "schedule-history", "execution-dialog", "execution-log-rows"))
             assertThat(html.split("id=\"" + id + "\"", -1)).hasSize(2);
         String scheduleTable = html.substring(html.indexOf("aria-label=\"Agendamentos cadastrados\""),

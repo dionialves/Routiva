@@ -2,43 +2,30 @@
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
 <body>
 <th:block th:fragment="dialog(dialogHosts, dialogPrefixId)">
-  <dialog th:replace="~{design-system :: modalDialog('ipam-manual-dialog', 'ipam-manual-title', null, ~{ipam-address-dialog :: manualAddressForm}, 'app-modal-adaptive')}"></dialog>
+  <dialog th:replace="~{design-system :: standardModal('ipam-manual-dialog', 'ipam-manual-form', 'Add IP Address', null, 'ipam-manual-close',
+      null, ~{}, null, ~{ipam-address-dialog :: manualAddressBody}, 'ipam-manual-error', ~{ipam-address-dialog :: manualAddressActions})}"></dialog>
 </th:block>
-<th:block th:fragment="manualAddressForm">
-  <form id="ipam-manual-form" class="form-dialog-frame" method="post" th:action="@{/api/ipam/manual-interface-addresses}"
-        th:attr="data-delete-discovered-url=@{/api/ipam/interface-discovery/addresses}">
-    <header th:replace="~{design-system :: modalHeader('ipam-manual-title', 'Add IP Address', null, null, 'network', 'ipam-manual-close', 'Fechar')}"></header>
-    <input type="hidden" name="id">
-    <input type="hidden" name="prefixId" th:if="${dialogPrefixId != null}" th:value="${dialogPrefixId}">
-    <div class="form-dialog-content ipam-address-dialog-content">
-      <section th:replace="~{design-system :: formSection('ipam-manual-fields-title', 'Dados do endereço', 'info', ~{ipam-address-dialog :: manualAddressFields})}"></section>
-      <p id="ipam-manual-error" role="alert" hidden></p>
-    </div>
-    <footer th:replace="~{design-system :: modalFooter(~{ipam-address-dialog :: manualAddressActions})}"></footer>
-  </form>
-</th:block>
-<fieldset th:fragment="manualAddressFields" class="ipam-fields ipam-address-dialog-fields">
-  <label>IP Address<input name="cidr" placeholder="10.20.10.1/24" maxlength="49" required></label>
-  <div>
+<fieldset th:fragment="manualAddressBody" id="ipam-manual-fields" class="modal-form-sections modal-outlined-controls"
+          th:attr="data-save-url=@{/api/ipam/manual-interface-addresses},data-delete-discovered-url=@{/api/ipam/interface-discovery/addresses}">
+  <input type="hidden" name="id">
+  <input type="hidden" name="prefixId" th:if="${dialogPrefixId != null}" th:value="${dialogPrefixId}">
+  <label class="modal-form-field">IP Address<input name="cidr" placeholder="10.20.10.1/24" maxlength="49" required></label>
+  <div class="modal-form-field">
     <label id="ipam-manual-host-label" for="ipam-manual-host">Host</label>
     <div><select id="ipam-manual-host" name="hostId">
       <option value="">Selecione um host</option>
       <option th:each="host : ${dialogHosts}" th:value="${host.id}" th:text="${host.visibleName}"></option>
     </select></div>
   </div>
-  <label>Interface<input name="interfaceName" pattern="[A-Za-z0-9_\-]+" maxlength="255" required></label>
-  <label>VID (opcional)<input name="vid" type="text" inputmode="numeric" pattern="[0-9]{1,4}" maxlength="4" placeholder="1 a 4094"></label>
+  <label class="modal-form-field">Interface<input name="interfaceName" pattern="[A-Za-z0-9_\-]+" maxlength="255" required></label>
+  <label class="modal-form-field">VID (opcional)<input name="vid" type="text" inputmode="numeric" pattern="[0-9]{1,4}" maxlength="4" placeholder="1 a 4094"></label>
 </fieldset>
-<div th:fragment="manualAddressActions" class="ipam-footer ipam-address-dialog-actions">
+<th:block th:fragment="manualAddressActions">
   <button id="ipam-manual-delete" type="button" class="system-button system-button-danger" hidden>
     <svg th:replace="~{shell :: icon('trash-2')}"></svg>Excluir
   </button>
-  <div class="ipam-actions">
-    <button id="ipam-manual-cancel" type="button" class="system-button"><svg th:replace="~{shell :: icon('close')}"></svg><span>Cancelar</span></button>
-    <button id="ipam-manual-save" type="submit" class="system-button system-button-primary">
-      <svg th:replace="~{shell :: icon('check')}"></svg>Salvar
-    </button>
-  </div>
-</div>
+  <button th:replace="~{design-system :: modalButton('ipam-manual-cancel', null, 'Cancelar', 'close', false, false)}"></button>
+  <button th:replace="~{design-system :: modalButton('ipam-manual-save', null, 'Salvar', 'check', true, false)}"></button>
+</th:block>
 </body>
 </html>

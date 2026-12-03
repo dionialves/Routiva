@@ -17,6 +17,10 @@
   background: var(--panel-bg);
 }
 
+@media (prefers-color-scheme: dark) {
+  .backup-summary-metric { background: #163448; }
+}
+
 .backup-summary-metric[data-tone="enabled"] { --metric-accent: var(--cyan); }
 .backup-summary-metric[data-tone="saved"] { --metric-accent: var(--success); }
 .backup-summary-metric[data-tone="missing"] { --metric-accent: var(--error); }
@@ -80,21 +84,8 @@
   text-align: center;
 }
 
-.backup-summary-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  width: 100%;
-  gap: 8px;
-}
-
-.backup-summary-actions [role="alert"] {
-  flex-basis: 100%;
-  margin: 0;
-  color: var(--error);
-  font-size: 13px;
-  text-align: end;
+#backup-summary-pagination {
+  flex-shrink: 0;
 }
 
 @media (max-width: 800px) {
@@ -302,23 +293,6 @@
   flex-wrap: wrap;
   align-items: end;
   gap: 12px;
-}
-
-.outage-report-period label {
-  display: grid;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.outage-report-period input {
-  min-height: 36px;
-  padding: 0 9px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface-bg);
-  color: var(--text);
-  font: inherit;
 }
 
 .outage-report-table {

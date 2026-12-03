@@ -549,14 +549,12 @@ class IpamTests {
                 "href=\"/ipam/redes/" + middle + "\"", "10.20.1.0/24", "ipam-tree-toggle",
                 "id=\"ipam-prefix-pagination\"", "Alocação em subprefixos", "Endereços IP utilizados ou reservados")
             .doesNotContain("2001:db8:1::/48", ">Nome</th>", "ipam-prefix-menu-trigger", "aria-label=\"Ações\"");
-        assertThat(page("/ipam/redes/" + leaf)).containsPattern(
-            "(?s)<nav class=\"system-breadcrumb\".*?>.*?href=\"/ipam\">IPAM</a>"
-                + ".*?href=\"/ipam/redes\">Prefixos</a>.*?href=\"" + detailPath + "\">10\\.0\\.0\\.0/8</a>"
-                + ".*?href=\"/ipam/redes/" + middle + "\">10\\.20\\.0\\.0/16</a>"
-                + ".*?<span aria-current=\"page\">10\\.20\\.1\\.0/24</span>.*?</nav>");
+        assertThat(page("/ipam/redes/" + leaf))
+            .contains("Detalhes do prefixo", "Em uso")
+            .doesNotContain("class=\"system-breadcrumb\"", "class=\"ipam-prefix-badge ipam-prefix-status-ACTIVE\"");
         assertThat(page(detailPath + "?aba=ips"))
             .contains("IP Address</th>", "Status</th>", "Host</th>", "Interface</th>", "Descrição</th>", "id=\"ipam-address-rows\"", "IPs disponíveis")
-            .doesNotContain("id=\"ipam-tree-rows\"");
+            .doesNotContain("id=\"ipam-tree-rows\"", "class=\"system-breadcrumb\"");
         mvc.perform(get("/ipam/redes/0")).andExpect(status().isNotFound());
     }
 

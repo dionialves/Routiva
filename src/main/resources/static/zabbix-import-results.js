@@ -66,6 +66,7 @@ class ZabbixImportResults {
       this.renderFilters(); this.renderTable();
     });
     this.$('import-details').addEventListener('click', event => {
+      if (event.target.closest('#import-details-close')) event.currentTarget.close();
       if (event.target === this.$('import-details')) {
         const bounds = event.target.getBoundingClientRect();
         if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) event.target.close();

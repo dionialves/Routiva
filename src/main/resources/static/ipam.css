@@ -22,27 +22,6 @@
   border: 0;
   min-inline-size: 0;
 }
-.ipam-fields label {
-  display: grid;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-}
-.ipam-fields :is(input, select, textarea):not([hidden]) {
-  min-width: 0;
-  width: 100%;
-}
-.ipam-fields :is(input, select):not([hidden]) {
-  height: 40px;
-  padding: 0 12px;
-  color: var(--text);
-  background: var(--panel-bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-.ipam-fields > fieldset > div > label {
-  margin-bottom: 6px;
-}
 .ipam-fields [role="status"] {
   grid-column: 1 / -1;
   margin: 0;
@@ -51,14 +30,6 @@
 .ipam-fields [role="alert"] {
   margin-bottom: 0;
   color: var(--error);
-}
-.ipam-footer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.ipam-footer .ipam-actions {
-  margin-inline-start: auto;
 }
 @media (max-width: 600px) {
   .ipam-fields fieldset { grid-template-columns: minmax(0, 1fr); }
@@ -95,13 +66,12 @@
   gap: 8px;
 }
 .ipam-purpose-control button { flex: none; }
-.ipam-editor-full-width,
-.ipam-section-editor .form-dialog-section { grid-column: 1 / -1; }
+.ipam-editor-full-width { grid-column: 1 / -1; }
 #ipam-parent-state {
   color: var(--cyan);
   font-weight: 600;
 }
-.ipam-prefix-fields .form-dialog-section p { margin: 0; color: var(--muted); }
+.ipam-prefix-fields section p { margin: 0; color: var(--muted); }
 .ipam-fields fieldset[hidden] { display: none; }
 
 .ipam-state-USED, .ipam-state-FREE { color: var(--success); }
@@ -225,13 +195,6 @@ button.ipam-free-range:focus-visible { outline: 2px solid var(--focus); outline-
   font-size: 12px;
   font-weight: 600;
 }
-.system-page-title .ipam-prefix-badge {
-  display: inline-block;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, currentColor 15%, transparent);
-}
-
 .ipam-prefix-status-CONTAINER { color: var(--focus); }
 .ipam-prefix-status-ACTIVE { color: var(--success); }
 .ipam-prefix-status-PLANNED { color: var(--warning); }
@@ -462,122 +425,20 @@ tr[data-purpose="MANAGEMENT"] .ipam-prefix-purpose { color: #c4a5f4; }
   accent-color: var(--primary);
   vertical-align: middle;
 }
-#ipam-scan-error { color: var(--error); }
+#ipam-scan-fields [role="alert"] { color: var(--error); }
 @media (prefers-color-scheme: light) {
   .app-modal-adaptive .ipam-scan-results .table-scroll { background: var(--panel-bg); }
   .app-modal-adaptive .ipam-scan-results thead { background: var(--surface-bg); }
 }
 
-#ipam-scan-dialog .form-dialog-footer .ipam-actions { margin-inline-start: auto; }
-
-.ipam-address-dialog-content .form-dialog-section {
-  background: var(--equipment-section-bg, var(--panel-bg));
-}
-.ipam-address-dialog-content .form-dialog-section-title {
-  background: var(--equipment-section-head, var(--surface-bg));
-  border-radius: 9px 9px 0 0;
-}
-.ipam-address-dialog-content .ipam-address-dialog-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 20px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.ipam-address-dialog-content .ipam-fields label[for] { margin-bottom: 6px; }
-.ipam-address-dialog-content .ipam-fields :is(input:not([hidden]), .group-picker-trigger) {
-  background: var(--modal-bg, var(--equipment-modal-bg));
-  border-color: var(--border-strong);
-}
-#ipam-manual-dialog .ipam-fields :is(input:not([hidden]), .group-picker-trigger):disabled {
-  box-sizing: border-box;
-  height: 40px;
-  border-radius: 8px;
-  opacity: .5;
-}
-.ipam-address-dialog-content [role="alert"] { color: var(--error); }
-.form-dialog-footer .ipam-address-dialog-actions { width: 100%; }
-@media (max-width: 600px) {
-  .ipam-address-dialog-content .ipam-address-dialog-fields { grid-template-columns: minmax(0, 1fr); }
-}
-@media (prefers-color-scheme: light) {
-  .app-modal-adaptive .ipam-address-dialog-content {
-    --equipment-section-bg: var(--panel-bg);
-    --equipment-section-head: var(--surface-bg);
-  }
-}
-
-.ipam-section-editor {
-  --ipam-section-bg: var(--equipment-section-bg);
-  --ipam-section-head: var(--equipment-section-head);
-  --ipam-section-border: var(--equipment-section-border);
-  --ipam-control-bg: var(--equipment-control-bg);
-  --ipam-control-border: var(--equipment-control-border);
-}
-.ipam-section-editor .form-dialog-header {
-  padding-bottom: 14px;
-  border-bottom: 0;
-}
-.ipam-section-editor .form-dialog-content { padding-top: 0; }
-.ipam-section-editor .form-dialog-footer {
-  padding-block: 14px;
-  background: var(--modal-bg, var(--equipment-modal-bg));
-}
-.ipam-section-editor .ipam-footer { width: 100%; }
-.ipam-section-editor .form-dialog-section {
-  border-color: var(--ipam-section-border);
-  background: var(--ipam-section-bg);
-}
-.ipam-section-editor .form-dialog-section-title {
-  padding: 12px 20px;
-  border-color: var(--ipam-section-border);
-  border-radius: 9px 9px 0 0;
-  background: var(--ipam-section-head);
-  font-size: 16px;
-}
-.ipam-section-editor .form-dialog-section-fields { padding: 16px 20px; gap: 14px; }
 .ipam-editor-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px 20px;
 }
-.ipam-editor-grid > div > label { margin-bottom: 6px; }
-.ipam-section-editor .ipam-editor-grid :is(input, select, textarea):not([hidden]) {
-  box-sizing: border-box;
-  padding: 8px 12px;
-  border-color: var(--ipam-control-border);
-  background: var(--ipam-control-bg);
-  font: 500 13px/1.4 var(--font-ui);
-}
-.ipam-section-editor .ipam-editor-grid :is(input, select, textarea):hover { border-color: var(--equipment-control-hover-border); }
-.ipam-section-editor .ipam-editor-grid :is(input, select, textarea):focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 1px;
-  border-color: var(--cyan);
-}
 @media (max-width: 600px) {
   .ipam-editor-grid { grid-template-columns: minmax(0, 1fr); }
 }
-@media (prefers-color-scheme: light) {
-  .app-modal-adaptive .ipam-section-editor {
-    --ipam-section-bg: var(--panel-bg);
-    --ipam-section-head: var(--surface-bg);
-    --ipam-section-border: var(--border);
-    --ipam-control-bg: var(--modal-bg);
-    --ipam-control-border: var(--border-strong);
-  }
-}
-
-.ipam-scan-tabs {
-  margin-inline: 24px;
-}
-
-#ipam-scan-form :is([role="tabpanel"], .system-button)[hidden] {
-  display: none;
-}
-
 #ipam-scan-config p { margin: 0; }
 
 .ipam-fields .ipam-rule-editor {

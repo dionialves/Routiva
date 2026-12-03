@@ -4,7 +4,7 @@
 .settings-page h1 { font-size: 28px; letter-spacing: -.5px; margin: 4px 0; }
 .settings-page h2 { font-size: 16px; margin: 0 0 12px; letter-spacing: -.2px; }
 .settings-page .ui-icon { width: 16px; height: 16px; flex-basis: 16px; }
-.settings-page button, .import-details button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--border-strong); border-radius: 6px; padding: 7px 13px; min-height: 34px; font-size: 12px; font-weight: 500; background: var(--surface-bg); color: var(--text); cursor: pointer; transition: background .16s ease, border-color .16s ease; }
+.settings-page button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--border-strong); border-radius: 6px; padding: 7px 13px; min-height: 34px; font-size: 12px; font-weight: 500; background: var(--surface-bg); color: var(--text); cursor: pointer; transition: background .16s ease, border-color .16s ease; }
 .settings-page button:hover:not(:disabled) { background: var(--hover-bg); border-color: var(--focus); }
 .settings-page button:disabled { color: var(--disabled-text); opacity: .6; cursor: default; }
 .settings-page button.button-primary { background: var(--primary); border-color: var(--primary-hover); color: var(--text); }
@@ -105,12 +105,9 @@
 #selection-count { display: block; font-size: 13px; }
 #selection-changes { display: block; font-size: 10px; color: var(--muted); }
 .zabbix-actions #save-selection { min-height: 38px; font-size: 13px; font-weight: 600; }
-.import-details { color: var(--text); background: var(--panel-bg); border: 1px solid var(--border-strong); border-radius: 10px; padding: 22px; }
-.import-details::backdrop { background: #0009; }
-.import-detail-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.import-detail-heading h2 { margin: 0; font-size: 18px; }
-.import-details dt { color: var(--muted); margin: 14px 0 3px; font-size: 12px; }
-.import-details dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.import-detail-fields { margin: 0; }
+.import-detail-fields dt { color: var(--muted); margin: 0 0 3px; font-size: 12px; }
+.import-detail-fields dd { margin: 0 0 14px; overflow-wrap: anywhere; white-space: pre-wrap; }
 @keyframes icon-pulse { to { opacity: .4; } }
 @media (max-width: 1200px) {
   .import-summary { grid-template-columns: repeat(3, 1fr); }

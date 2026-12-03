@@ -108,8 +108,6 @@ dialog.standard-modal.form-dialog.app-modal {
   border-top:1px solid var(--modal-control-border, var(--border-strong));
 }
 .standard-modal .analysis-tabs { margin:0 var(--modal-dialog-inset); }
-.standard-modal .analysis-tabs [role=tab][aria-selected=true] { border-bottom-color:transparent; box-shadow:none; }
-.standard-modal .analysis-tabs [role=tab][aria-selected=true]::after { content:none; }
 .standard-modal .form-dialog-content {
   display:flex;
   flex-direction:column;
@@ -119,6 +117,7 @@ dialog.standard-modal.form-dialog.app-modal {
 }
 .standard-modal .form-dialog-frame > .form-dialog-footer {
   display:flex;
+  flex-wrap:wrap;
   align-items:center;
   justify-content:flex-end;
   margin:0 var(--modal-dialog-inset);
@@ -148,7 +147,7 @@ dialog.standard-modal.form-dialog.app-modal:has(.form-dialog-content > .modal-fo
 }
 .standard-modal :is([role=tabpanel], .modal-content-inset) { margin-inline:var(--modal-content-inset); min-width:0; }
 .standard-modal [role=tabpanel] > .table-scroll { border:1px solid var(--modal-control-border, var(--border-strong)); }
-.standard-modal .modal-section-title { margin:0 0 12px; font-size:17px; font-weight:600; line-height:1.25; }
+.standard-modal .modal-section-title { margin:var(--modal-section-gap) 0 12px; font-size:17px; font-weight:600; line-height:1.25; }
 .standard-modal textarea {
   display:block;
   height:146px;
@@ -166,16 +165,15 @@ dialog.standard-modal.form-dialog.app-modal:has(.form-dialog-content > .modal-fo
 .standard-modal .modal-check-options input { margin:0; accent-color:var(--focus); }
 .standard-modal .modal-check-options label:has(input:disabled) { color:var(--disabled-text); cursor:default; }
 @media(prefers-color-scheme:dark) {
+  dialog.form-dialog {
+    --modal-bg:#142736;
+  }
   .standard-modal .modal-outlined-controls {
     --modal-checkbox-border:var(--modal-control-border);
     --button-border:var(--modal-control-border);
   }
   dialog.standard-modal {
-    --modal-bg:#0a2d45;
     --modal-control-border:#48738e;
-    --analysis-tab-border:#416782;
-    --analysis-tab-active:#0a3b52;
-    --analysis-tab-accent:var(--cyan);
   }
   .standard-modal .app-modal-header > button {
     --button-background:#0c3a53;
@@ -222,21 +220,12 @@ dialog.standard-modal.form-dialog.app-modal:has(.form-dialog-content > .modal-fo
   }
   .standard-modal :is(.modal-check-options, .modal-outlined-controls) input[type=checkbox]:disabled { opacity:.58; }
 }
-@media(prefers-color-scheme:light) {
-  .standard-modal {
-    --analysis-tab-bg:var(--surface-bg);
-    --analysis-tab-border:var(--border-strong);
-    --analysis-tab-accent:var(--focus);
-    --analysis-tab-hover:var(--panel-bg);
-    --analysis-tab-active:color-mix(in srgb,var(--focus) 10%,var(--panel-bg));
-  }
-}
 @media(max-width:700px) {
   .standard-modal { --modal-dialog-inset:16px; --modal-content-inset:4px; }
 }
 .standard-modal .form-dialog-footer .system-button-danger { margin-inline-end:auto; }
 .standard-modal .form-dialog-content :where(label) { font-size:13px; }
-.standard-modal .form-dialog-content :is(input:not([type]), input[type=text], input[type=number], input[type=password], input[type=email], input[type=search], select) {
+.standard-modal .form-dialog-content :is(input:not([type]), input[type=text], input[type=number], input[type=password], input[type=email], input[type=search], input[type=datetime-local], select) {
   box-sizing:border-box; width:100%; min-width:0; padding:9px 12px; border:1px solid var(--modal-control-border, var(--border-strong));
   border-radius:6px; background:var(--panel-bg); color:var(--text); font:inherit; font-size:13px;
 }

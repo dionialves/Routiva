@@ -3,7 +3,8 @@
   if (!dialog) return;
   const form = document.getElementById('ipam-manual-form');
   const { id, cidr, hostId, interfaceName, vid } = form.elements;
-  const title = document.getElementById('ipam-manual-title');
+  const { saveUrl, deleteDiscoveredUrl } = document.getElementById('ipam-manual-fields').dataset;
+  const title = document.getElementById('ipam-manual-dialog-title');
   const error = document.getElementById('ipam-manual-error');
   const close = document.getElementById('ipam-manual-close');
   const cancel = document.getElementById('ipam-manual-cancel');
@@ -18,13 +19,13 @@
   function open(record, suggestedAddress = '') {
     const readOnly = Boolean(record && !record.id);
     id.value = record?.id ?? '';
-    deleteUrl = id.value ? form.action + '/' + encodeURIComponent(id.value) : null;
+    deleteUrl = id.value ? saveUrl + '/' + encodeURIComponent(id.value) : null;
     if (readOnly) {
       const [address, prefixLength] = record.cidr.split('/');
       const params = new URLSearchParams({
         hostId: record.hostId, interfaceName: record.interfaceName, address, prefixLength,
       });
-      deleteUrl = form.dataset.deleteDiscoveredUrl + '?' + params;
+      deleteUrl = deleteDiscoveredUrl + '?' + params;
     }
     cidr.value = record?.cidr ?? suggestedAddress;
     hostId.value = record?.hostId ?? '';
@@ -62,7 +63,7 @@
       hostId.parentElement.querySelector('.group-picker-trigger').focus();
       return;
     }
-    submitAddress(form.action, { method: 'POST', body: new URLSearchParams(new FormData(form)) },
+    submitAddress(saveUrl, { method: 'POST', body: new URLSearchParams(new FormData(form)) },
       save, 'Não foi possível salvar o endereço IP.');
   });
 

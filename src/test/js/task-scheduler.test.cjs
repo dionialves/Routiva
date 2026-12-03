@@ -150,7 +150,7 @@ test('late history responses cannot replace the selected schedule history', asyn
   }) });
   await flush();
   assert.equal(nodes['execution-rows'].children.length, 0);
-  assert.equal(nodes['schedule-title'].textContent, 'Avaliação two');
+  assert.equal(nodes['schedule-dialog-title'].textContent, 'Avaliação two');
 });
 
 test('run now starts only once and opens the history without saving changes to an existing schedule', async () => {

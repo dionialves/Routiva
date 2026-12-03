@@ -66,6 +66,7 @@
 
   const host = document.getElementById('ipam-scan-host');
   const form = document.getElementById('ipam-scan-form');
+  const { scanUrl, rulesUrl, includeUrl, rowsUrl } = document.getElementById('ipam-scan-fields').dataset;
   const submit = document.getElementById('ipam-scan-submit');
   const close = document.getElementById('ipam-scan-close');
   const cancel = document.getElementById('ipam-scan-cancel');
@@ -210,7 +211,7 @@
     loadingRules = true;
     TableState.loading(ruleList.id);
     try {
-      const response = await fetch(form.dataset.rulesUrl, { cache: 'no-store' });
+      const response = await fetch(rulesUrl, { cache: 'no-store' });
       if (!response.ok) throw new Error();
       const configuration = await response.json();
       if (opening !== currentOpening || !dialog.open) return;
@@ -234,7 +235,7 @@
     saveRules.classList.add('system-button-loading');
     saveRules.setAttribute('aria-busy', 'true');
     try {
-      const response = await fetch(form.dataset.rulesUrl, {
+      const response = await fetch(rulesUrl, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -372,7 +373,7 @@
     clearResults();
     setBusy(true, submit, 'Escaneando...');
     try {
-      const preview = await postJson(form.action, { body: params }, 'Não foi possível escanear o host.');
+      const preview = await postJson(scanUrl, { body: params }, 'Não foi possível escanear o host.');
       token = preview.token;
       cleanupOnly = preview.cleanupOnly;
       if (cleanupOnly) include.querySelector('span').textContent = 'Aplicar exclusões';
@@ -402,7 +403,7 @@
   });
 
   async function refreshAddresses() {
-    const response = await fetch(form.dataset.rowsUrl, { cache: 'no-store' });
+    const response = await fetch(rowsUrl, { cache: 'no-store' });
     if (!response.ok) throw new Error();
     const html = await response.text();
     const parsed = new DOMParser().parseFromString(`<table>${html}</table>`, 'text/html');
@@ -457,7 +458,7 @@
     setBusy(true, include, cleanupOnly ? 'Aplicando...' : 'Incluindo...');
     let result;
     try {
-      result = await postJson(form.dataset.includeUrl, {
+      result = await postJson(includeUrl, {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, selected }),
       }, 'Não foi possível incluir os endereços no IPAM.');

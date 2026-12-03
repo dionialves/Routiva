@@ -129,6 +129,7 @@
 #incident-dialog .form-dialog-content:has(#incident-panel-summary:not([hidden])) { gap:var(--modal-section-gap); }
 .incident-summary { display:grid; gap:28px; }
 .incident-event-name { margin:0 0 -4px; font-size:22px; font-weight:600; line-height:1.25; overflow-wrap:anywhere; }
+#incident-update-fields .modal-section-title { margin-block-start:calc(var(--modal-section-gap) / 2); }
 #incident-dialog .incident-summary .modal-section-title { margin-bottom:16px; }
 .incident-properties {
   display:grid;

@@ -12,11 +12,11 @@
   <th:block th:replace="~{design-system :: picker}"></th:block>
   <th:block th:replace="~{design-system :: dialogStyles}"></th:block>
   <link rel="stylesheet" href="/availability.css?v=20261127-table-states">
-  <link rel="stylesheet" href="/backup.css?v=20261127-preview-footer">
+  <link rel="stylesheet" href="/backup.css?v=20261203-standard-modal">
   <script src="/shell.js" defer></script>
   <script src="/multi-picker.js" defer></script>
   <script src="/group-picker.js" defer></script>
-  <script src="/backup.js?v=20261127-sort" defer></script>
+  <script src="/backup.js?v=20261203-standard-modal" defer></script>
 </head>
 <body class="availability-dashboard">
 <aside th:replace="~{shell :: sidebar('backup')}"></aside>
@@ -52,69 +52,55 @@
     </section>
   </main>
 </div>
-<dialog th:replace="~{design-system :: modalDialog('backup-text-dialog', 'backup-text-title', 'backup-filename', ~{backup :: textPreview}, 'app-modal-adaptive')}">
-  <div th:fragment="textPreview" class="form-dialog-frame">
-    <header th:replace="~{design-system :: modalHeader('backup-text-title', 'Visualizar backup', 'backup-filename', '', 'file', 'backup-text-close', 'Fechar backup')}"></header>
-    <div class="form-dialog-content backup-preview-body">
-      <div class="backup-editor">
-        <div class="backup-editor-toolbar">
-          <span id="backup-format"></span>
-          <span><svg th:replace="~{shell :: icon('lock')}"></svg>Somente leitura</span>
-        </div>
-        <div id="backup-editor-scroll" class="backup-editor-scroll" role="region" aria-label="Conteúdo do backup" tabindex="0">
-          <pre id="backup-line-numbers" aria-hidden="true" hidden></pre>
-          <pre id="backup-text"></pre>
-        </div>
+<dialog th:replace="~{design-system :: standardModal('backup-text-dialog', null, 'Visualizar backup', '', 'backup-text-close',
+    null, ~{}, null, ~{backup :: textPreview}, null, ~{backup :: previewActions})}"></dialog>
+<dialog th:replace="~{design-system :: standardModal('backup-run-dialog', 'backup-run-form', 'Novo backup', null, 'backup-run-close',
+    null, ~{}, null, ~{backup :: runBody}, null, ~{backup :: runActions})}"></dialog>
+<th:block th:remove="all">
+  <th:block th:fragment="textPreview">
+    <div class="backup-editor">
+      <div class="backup-editor-toolbar">
+        <span id="backup-format"></span>
+        <span><svg th:replace="~{shell :: icon('lock')}"></svg>Somente leitura</span>
+      </div>
+      <div id="backup-editor-scroll" class="backup-editor-scroll" role="region" aria-label="Conteúdo do backup" tabindex="0">
+        <pre id="backup-line-numbers" aria-hidden="true" hidden></pre>
+        <pre id="backup-text"></pre>
       </div>
     </div>
-    <footer th:replace="~{design-system :: modalFooter(~{backup :: previewActions})}">
-      <div th:fragment="previewActions" class="backup-footer-actions">
-        <button id="backup-delete" class="system-button system-button-danger" type="button"><svg th:replace="~{shell :: icon('trash')}"></svg><span>Excluir</span></button>
-        <div class="backup-footer-actions">
-          <button type="button" class="system-button" data-close-backup-dialog><svg th:replace="~{shell :: icon('close')}"></svg>Cancelar</button>
-          <button id="backup-copy" class="system-button" type="button"><svg th:replace="~{shell :: icon('copy')}"></svg>Copiar texto</button>
-          <button id="backup-download" type="button" class="system-button system-button-primary"><svg th:replace="~{shell :: icon('download')}"></svg>Baixar backup</button>
-        </div>
+  </th:block>
+  <th:block th:fragment="previewActions">
+    <button id="backup-delete" class="system-button system-button-danger" type="button"><svg th:replace="~{shell :: icon('trash')}"></svg><span>Excluir</span></button>
+    <button th:replace="~{design-system :: modalButton('backup-text-cancel', null, 'Cancelar', 'close', false, false)}"></button>
+    <button th:replace="~{design-system :: modalButton('backup-copy', null, 'Copiar texto', 'copy', false, false)}"></button>
+    <button id="backup-download" type="button" class="system-button system-button-primary"><svg th:replace="~{shell :: icon('download')}"></svg>Baixar backup</button>
+  </th:block>
+  <div th:fragment="runBody" class="modal-form-sections modal-outlined-controls">
+    <div class="modal-form-field">
+      <label id="backup-run-host-label" for="backup-run-host">Host</label>
+      <div>
+        <select id="backup-run-host" aria-labelledby="backup-run-host-label"></select>
       </div>
-    </footer>
+      <p id="backup-run-empty" role="status" hidden>Valide a autenticação de um host para fazer o backup.</p>
+    </div>
+    <section id="backup-run-progress" aria-labelledby="backup-run-progress-title" hidden>
+      <h3 id="backup-run-progress-title" class="modal-section-title">Progresso do backup</h3>
+      <div id="backup-run-status" role="status" hidden>
+        <svg class="ui-icon backup-run-status-icon" viewBox="0 0 24 24" aria-hidden="true"><use></use></svg>
+        <strong></strong>
+        <span class="backup-run-status-date">
+          <svg th:replace="~{shell :: icon('clock-3')}"></svg>
+          <time></time>
+        </span>
+      </div>
+      <ol id="backup-run-events" aria-live="polite" aria-relevant="additions" hidden></ol>
+      <p id="backup-run-notice" role="status" hidden></p>
+    </section>
   </div>
-</dialog>
-<dialog th:replace="~{design-system :: formDialog('backup-run-dialog', 'backup-run-title', null, ~{backup :: runForm})}">
-  <form th:fragment="runForm" id="backup-run-form" class="form-dialog-frame">
-    <header th:replace="~{design-system :: modalHeader('backup-run-title', 'Novo backup', null, null, 'download', 'backup-run-close', 'Fechar novo backup')}"></header>
-    <div class="form-dialog-content">
-      <section th:replace="~{design-system :: formSection('backup-run-host-title', 'Equipamento', 'server', ~{backup :: runHost})}">
-        <th:block th:fragment="runHost">
-          <div class="backup-run-host-field">
-            <span id="backup-run-host-label">Host</span>
-            <div class="query-filter-field">
-              <select id="backup-run-host" aria-labelledby="backup-run-host-label"></select>
-            </div>
-          </div>
-          <p id="backup-run-empty" role="status" hidden>Valide a autenticação de um host para fazer o backup.</p>
-        </th:block>
-      </section>
-      <section id="backup-run-progress" aria-labelledby="backup-run-progress-title" hidden>
-        <h3 id="backup-run-progress-title">Progresso do backup</h3>
-        <div id="backup-run-status" role="status" hidden>
-          <svg class="ui-icon backup-run-status-icon" viewBox="0 0 24 24" aria-hidden="true"><use></use></svg>
-          <strong></strong>
-          <span class="backup-run-status-date">
-            <svg th:replace="~{shell :: icon('clock-3')}"></svg>
-            <time></time>
-          </span>
-        </div>
-        <ol id="backup-run-events" aria-live="polite" aria-relevant="additions" hidden></ol>
-        <p id="backup-run-notice" role="status" hidden></p>
-      </section>
-    </div>
-    <footer th:replace="~{design-system :: modalFooter(~{backup :: runActions})}">
-      <div th:fragment="runActions" class="backup-footer-actions">
-        <button id="backup-run-cancel" type="button" class="system-button" data-close-backup-dialog><svg th:replace="~{shell :: icon('close')}"></svg>Cancelar</button>
-        <button id="backup-run-submit" type="submit" class="system-button system-button-primary" disabled><svg th:replace="~{shell :: icon('download')}"></svg>Backup</button>
-      </div>
-    </footer>
-  </form>
-</dialog>
+  <th:block th:fragment="runActions">
+    <button th:replace="~{design-system :: modalButton('backup-run-cancel', null, 'Cancelar', 'close', false, false)}"></button>
+    <button th:replace="~{design-system :: modalButton('backup-run-submit', null, 'Backup', 'download', true, true)}"></button>
+  </th:block>
+</th:block>
 </body>
 </html>

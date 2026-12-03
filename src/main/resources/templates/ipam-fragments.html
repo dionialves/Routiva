@@ -10,10 +10,6 @@
   <span th:unless="${meter.available()}">—</span>
 </th:block>
 
-<th:block th:fragment="prefixTitleStatus" th:if="${prefixDetailTab}">
-  <span th:replace="~{ipam-fragments :: prefixStatus(${detail.status()})}"></span>
-</th:block>
-
 <span th:fragment="prefixStatus(statusCode)" th:class="|ipam-prefix-badge ipam-prefix-status-${statusCode}|"
       th:text="${statusCode == 'CONTAINER' ? 'Container' : (statusLabels.get(statusCode) ?: '—')}"></span>
 
@@ -216,16 +212,16 @@
   </tbody>
 </th:block>
 
-<div th:fragment="prefixFields" class="ipam-editor-grid">
-  <label>Prefixo *
+<div th:fragment="prefixFields" class="ipam-editor-grid ipam-editor-full-width">
+  <label class="modal-form-field">Prefixo *
     <input id="ipam-cidr" name="cidr" placeholder="10.20.1.0/24" maxlength="49" required>
   </label>
-  <label>Status *
+  <label class="modal-form-field">Status *
     <select id="ipam-prefix-status" name="status" required>
       <option th:each="item : ${statuses}" th:value="${item.name()}" th:text="${item.name() == 'ACTIVE' ? 'Ativo' : item.label}"></option>
     </select>
   </label>
-  <div>
+  <div class="modal-form-field">
     <label for="ipam-prefix-purpose">Finalidade</label>
     <div class="ipam-purpose-control">
       <select id="ipam-prefix-purpose" name="purpose">
@@ -237,13 +233,13 @@
       </button>
     </div>
   </div>
-  <label>VLAN
+  <label class="modal-form-field">VLAN
     <select id="ipam-prefix-vlan" name="vlanId">
       <option value="">Selecionar VLAN</option>
       <option th:each="item : ${vlans}" th:value="${item.id}" th:text="${item.vid + ' · ' + item.name + ' (' + item.domain + ')'}"></option>
     </select>
   </label>
-  <label class="ipam-editor-full-width">Descrição
+  <label class="modal-form-field ipam-editor-full-width">Descrição
     <input id="ipam-editor-full-width" name="description" maxlength="1000" placeholder="Informe uma descrição para o prefixo (opcional)">
   </label>
 </div>
@@ -253,84 +249,78 @@
   <p>Identificado automaticamente pela hierarquia CIDR.</p>
 </th:block>
 
-<div th:fragment="vlanFields" class="ipam-editor-grid">
-  <label>VLAN ID<input name="vid" type="number" min="1" max="4094" required></label>
-  <label>Domínio L2<input name="domain" maxlength="120" value="padrão" required></label>
-  <label>Nome<input name="name" maxlength="120" required></label>
-  <label>Finalidade<select name="purpose" required>
+<div th:fragment="vlanFields" class="ipam-editor-grid ipam-editor-full-width">
+  <label class="modal-form-field">VLAN ID<input name="vid" type="number" min="1" max="4094" required></label>
+  <label class="modal-form-field">Domínio L2<input name="domain" maxlength="120" value="padrão" required></label>
+  <label class="modal-form-field">Nome<input name="name" maxlength="120" required></label>
+  <label class="modal-form-field">Finalidade<select name="purpose" required>
     <option th:each="item : ${purposes}" th:value="${item.name()}" th:text="${item.label}"></option>
   </select></label>
-  <label>Status<select name="status" required>
+  <label class="modal-form-field">Status<select name="status" required>
     <option th:each="item : ${statuses}" th:value="${item.name()}" th:text="${item.label}"></option>
   </select></label>
-  <label class="ipam-editor-full-width">Descrição
+  <label class="modal-form-field ipam-editor-full-width">Descrição
     <textarea name="description" maxlength="1000" rows="3"></textarea>
   </label>
 </div>
 
-<th:block th:fragment="editor">
-  <form id="ipam-form" class="form-dialog-frame" th:attr="data-vlan-id=${vlan?.id},data-prefix-id=${detail?.prefix?.id}">
-    <header th:replace="~{design-system :: modalHeader('ipam-dialog-title', 'IPAM', null, null, 'network', 'ipam-close', 'Fechar')}"></header>
-    <div class="form-dialog-content ipam-fields">
-      <fieldset th:if="${isAdmin and (view == 'prefixes' or view == 'prefix')}" data-ipam-fields="prefix" class="ipam-prefix-fields" hidden disabled>
-        <section th:replace="~{design-system :: formSection('ipam-prefix-fields-title', 'Identificação', 'info', ~{ipam-fragments :: prefixFields})}"></section>
-        <section th:replace="~{design-system :: formSection('ipam-parent-title', 'Prefixo superior', 'network', ~{ipam-fragments :: prefixParent})}"></section>
-      </fieldset>
-      <fieldset th:if="${view == 'vlans' or view == 'memberships'}" data-ipam-fields="vlan" class="ipam-vlan-fields" hidden disabled>
-        <section th:replace="~{design-system :: formSection('ipam-vlan-fields-title', 'Identificação', 'info', ~{ipam-fragments :: vlanFields})}"></section>
-      </fieldset>
-      <fieldset th:if="${view == 'prefix'}" data-ipam-fields="address" class="ipam-address-fields" hidden disabled>
-        <label>Endereço IP<input name="address" maxlength="49" required autocomplete="off"></label>
-        <label>Status<select name="state" required>
-          <option value="USED">Em uso</option><option value="RESERVED">Reservado</option>
-          <option value="CONFLICT" disabled>Conflito</option>
-        </select></label>
-        <div>
-          <label id="ipam-host-label" for="ipam-host">Host associado (opcional)</label>
-          <div><select name="hostId" id="ipam-host">
-            <option value="">Sem host associado</option>
-            <option th:each="item : ${addressHosts}" th:value="${item.id}" th:text="${item.visibleName}"></option>
-          </select></div>
-        </div>
-        <label>Interface associada (opcional)
-          <input name="interfaceName" list="ipam-interface-options" maxlength="255" autocomplete="off">
-        </label>
-        <datalist id="ipam-interface-options"></datalist>
-        <p id="ipam-interface-status" role="status" hidden></p>
-        <label class="ipam-address-description-field">Descrição<textarea name="description" rows="3" maxlength="1000"></textarea></label>
-        <p class="ipam-address-origin" id="ipam-address-origin" hidden></p>
-      </fieldset>
-      <fieldset th:if="${view == 'memberships'}" data-ipam-fields="membership" hidden disabled>
-        <div>
-          <label id="ipam-host-label" for="ipam-host">Equipamento</label>
-          <div><select name="hostId" id="ipam-host">
-            <option value="">Selecione um equipamento</option>
-            <option th:each="host : ${hosts}" th:value="${host.id}" th:text="${host.visibleName}"></option>
-          </select></div>
-        </div>
-        <label>Interface<input name="interfaceName" list="ipam-interface-options" maxlength="255" required autocomplete="off"></label>
-        <datalist id="ipam-interface-options"></datalist>
-        <label>Modo<select name="mode"><option value="TAGGED">Tagged</option><option value="UNTAGGED">Untagged</option></select></label>
-        <p id="ipam-interface-status" role="status"></p>
-      </fieldset>
-      <fieldset th:if="${view == 'memberships'}" data-ipam-fields="membership" hidden disabled>
-        <label>Descrição<textarea name="description" maxlength="1000" rows="3"></textarea></label>
-      </fieldset>
-      <p id="ipam-error" role="alert" hidden></p>
+<div th:fragment="editor" id="ipam-editor-fields" class="ipam-fields modal-outlined-controls"
+     th:attr="data-vlan-id=${vlan?.id},data-prefix-id=${detail?.prefix?.id}">
+  <fieldset th:if="${isAdmin and (view == 'prefixes' or view == 'prefix')}" data-ipam-fields="prefix" class="ipam-prefix-fields" hidden disabled>
+    <th:block th:replace="~{ipam-fragments :: prefixFields}"></th:block>
+    <section class="ipam-editor-full-width">
+      <h3 id="ipam-parent-title" class="modal-section-title">Prefixo superior</h3>
+      <th:block th:replace="~{ipam-fragments :: prefixParent}"></th:block>
+    </section>
+  </fieldset>
+  <fieldset th:if="${view == 'vlans' or view == 'memberships'}" data-ipam-fields="vlan" class="ipam-vlan-fields" hidden disabled>
+    <th:block th:replace="~{ipam-fragments :: vlanFields}"></th:block>
+  </fieldset>
+  <fieldset th:if="${view == 'prefix'}" data-ipam-fields="address" class="ipam-address-fields" hidden disabled>
+    <label class="modal-form-field">Endereço IP<input name="address" maxlength="49" required autocomplete="off"></label>
+    <label class="modal-form-field">Status<select name="state" required>
+      <option value="USED">Em uso</option><option value="RESERVED">Reservado</option>
+      <option value="CONFLICT" disabled>Conflito</option>
+    </select></label>
+    <div class="modal-form-field">
+      <label id="ipam-host-label" for="ipam-host">Host associado (opcional)</label>
+      <div><select name="hostId" id="ipam-host">
+        <option value="">Sem host associado</option>
+        <option th:each="item : ${addressHosts}" th:value="${item.id}" th:text="${item.visibleName}"></option>
+      </select></div>
     </div>
-    <footer th:replace="~{design-system :: modalFooter(~{ipam-fragments :: editorActions})}"></footer>
-  </form>
-</th:block>
-
-<div th:fragment="editorActions" class="ipam-footer">
+    <label class="modal-form-field">Interface associada (opcional)
+      <input name="interfaceName" list="ipam-interface-options" maxlength="255" autocomplete="off">
+    </label>
+    <datalist id="ipam-interface-options"></datalist>
+    <p id="ipam-interface-status" role="status" hidden></p>
+    <label class="modal-form-field ipam-address-description-field">Descrição<textarea name="description" rows="3" maxlength="1000"></textarea></label>
+    <p class="ipam-address-origin" id="ipam-address-origin" hidden></p>
+  </fieldset>
+  <fieldset th:if="${view == 'memberships'}" data-ipam-fields="membership" hidden disabled>
+    <div class="modal-form-field">
+      <label id="ipam-host-label" for="ipam-host">Equipamento</label>
+      <div><select name="hostId" id="ipam-host">
+        <option value="">Selecione um equipamento</option>
+        <option th:each="host : ${hosts}" th:value="${host.id}" th:text="${host.visibleName}"></option>
+      </select></div>
+    </div>
+    <label class="modal-form-field">Interface<input name="interfaceName" list="ipam-interface-options" maxlength="255" required autocomplete="off"></label>
+    <datalist id="ipam-interface-options"></datalist>
+    <label class="modal-form-field">Modo<select name="mode"><option value="TAGGED">Tagged</option><option value="UNTAGGED">Untagged</option></select></label>
+    <p id="ipam-interface-status" role="status"></p>
+  </fieldset>
+  <fieldset th:if="${view == 'memberships'}" data-ipam-fields="membership" hidden disabled>
+    <label class="modal-form-field">Descrição<textarea name="description" maxlength="1000" rows="3"></textarea></label>
+  </fieldset>
+</div>
+<th:block th:fragment="editorActions">
   <button id="ipam-delete" type="button" class="system-button system-button-danger" hidden>
     <svg th:replace="~{shell :: icon('trash-2')}"></svg>Excluir
   </button>
-  <div class="ipam-actions">
-    <button id="ipam-cancel" type="button" class="system-button"><svg th:replace="~{shell :: icon('close')}"></svg>Cancelar</button>
-    <button type="submit" class="system-button system-button-primary"><svg th:replace="~{shell :: icon('check')}"></svg>Salvar</button>
-  </div>
-</div>
+  <button th:replace="~{design-system :: modalButton('ipam-cancel', null, 'Cancelar', 'close', false, false)}"></button>
+  <button th:replace="~{design-system :: modalButton(null, null, 'Salvar', 'check', true, false)}"></button>
+</th:block>
 <a th:fragment="hostActionLink(hostId, hostName, accessAddress)" class="system-table-link ipam-host-link"
    th:href="@{/incidentes(hostId=${hostId})}" th:attr="data-ipam-host-link=${hostId},data-ipam-host-address=${accessAddress}"
    th:title="${hostName}" th:text="${hostName}"></a>
@@ -411,43 +401,42 @@
     <svg th:replace="~{shell :: icon(${ok ? 'check' : 'close'})}"></svg>
   </span>
 </td>
-<th:block th:fragment="discoveryForm">
-  <form id="ipam-scan-form" class="form-dialog-frame" method="post" th:action="@{/api/ipam/interface-discovery}"
-        th:attr="data-rules-url=@{/api/ipam/interface-discovery/rules},data-include-url=@{/api/ipam/interface-discovery/include},data-rows-url=@{/ipam/ipaddresses/rows}">
-    <header th:replace="~{design-system :: modalHeader('ipam-scan-title', 'Escanear host', null, null, 'search', 'ipam-scan-close', 'Fechar')}"></header>
-    <div class="analysis-tabs ipam-scan-tabs" role="tablist" aria-label="Escaneamento de host">
-      <button type="button" id="ipam-scan-tab" role="tab" aria-selected="true" aria-controls="ipam-scan-panel">Escaneamento</button>
-      <button type="button" id="ipam-scan-config-tab" role="tab" aria-selected="false" aria-controls="ipam-scan-config" tabindex="-1">Configuração</button>
-    </div>
-    <div id="ipam-scan-panel" class="form-dialog-content ipam-address-dialog-content" role="tabpanel" aria-labelledby="ipam-scan-tab">
-      <section th:replace="~{design-system :: formSection('ipam-scan-equipment-title', 'Equipamento', 'server', ~{ipam-fragments :: discoveryHost})}"></section>
-      <p id="ipam-scan-error" role="alert" hidden></p>
-      <p id="ipam-scan-ipv6" role="status" hidden>A consulta IPv6 está indisponível. A prévia contém apenas endereços IPv4.</p>
-      <p id="ipam-scan-vlan" role="status" hidden>O IP de gerência foi encontrado. O estado da VLAN de gerência está indisponível nesta leitura.</p>
-      <p id="ipam-scan-zabbix" role="status" hidden>Host sem credenciais de acesso. A prévia contém o IP cadastrado no Zabbix.</p>
-      <section id="ipam-scan-results" class="ipam-scan-results" aria-labelledby="ipam-scan-results-title" hidden>
-        <div th:replace="~{design-system :: tableHeading('ipam-scan-results-title', 'Interfaces encontradas', 'network', 'ipam-scan-rows')}"></div>
-        <div th:replace="~{design-system :: dataTable('Interfaces encontradas', ~{ipam-fragments :: scanRows})}"></div>
-      </section>
-    </div>
-    <div id="ipam-scan-config" class="form-dialog-content ipam-address-dialog-content app-surface-adaptive" role="tabpanel" aria-labelledby="ipam-scan-config-tab" hidden>
-      <section th:replace="~{design-system :: formSection('ipam-scan-rules-title', 'Regras de exclusão', 'settings', ~{ipam-fragments :: discoveryRules})}"></section>
-    </div>
-    <footer th:replace="~{design-system :: modalFooter(~{ipam-fragments :: discoveryActions})}"></footer>
-  </form>
+<th:block th:fragment="discoveryTabs">
+  <button th:replace="~{design-system :: modalTab('ipam-scan-tab', 'ipam-scan-panel', 'Escaneamento', true)}"></button>
+  <button th:replace="~{design-system :: modalTab('ipam-scan-config-tab', 'ipam-scan-config', 'Configuração', false)}"></button>
 </th:block>
+<div th:fragment="discoveryForm" id="ipam-scan-fields"
+     th:attr="data-scan-url=@{/api/ipam/interface-discovery},data-rules-url=@{/api/ipam/interface-discovery/rules},data-include-url=@{/api/ipam/interface-discovery/include},data-rows-url=@{/ipam/ipaddresses/rows}">
+  <div id="ipam-scan-panel" class="modal-form-sections modal-outlined-controls" role="tabpanel" aria-labelledby="ipam-scan-tab">
+    <th:block th:replace="~{ipam-fragments :: discoveryHost}"></th:block>
+    <p id="ipam-scan-error" role="alert" hidden></p>
+    <p id="ipam-scan-ipv6" role="status" hidden>A consulta IPv6 está indisponível. A prévia contém apenas endereços IPv4.</p>
+    <p id="ipam-scan-vlan" role="status" hidden>O IP de gerência foi encontrado. O estado da VLAN de gerência está indisponível nesta leitura.</p>
+    <p id="ipam-scan-zabbix" role="status" hidden>Host sem credenciais de acesso. A prévia contém o IP cadastrado no Zabbix.</p>
+    <section id="ipam-scan-results" class="ipam-scan-results" aria-labelledby="ipam-scan-results-title" hidden>
+      <div th:replace="~{design-system :: tableHeading('ipam-scan-results-title', 'Interfaces encontradas', 'network', 'ipam-scan-rows')}"></div>
+      <div th:replace="~{design-system :: dataTable('Interfaces encontradas', ~{ipam-fragments :: scanRows})}"></div>
+    </section>
+  </div>
+  <div id="ipam-scan-config" class="modal-form-sections modal-outlined-controls" role="tabpanel" aria-labelledby="ipam-scan-config-tab" hidden>
+    <section aria-labelledby="ipam-scan-rules-title" class="modal-form-sections">
+      <h3 id="ipam-scan-rules-title" class="modal-section-title">Regras de exclusão</h3>
+      <th:block th:replace="~{ipam-fragments :: discoveryRules}"></th:block>
+    </section>
+  </div>
+</div>
 <th:block th:fragment="discoveryRules">
   <p>As regras valem para todos os hosts. Nomes de interface diferenciam maiúsculas de minúsculas. Para IP Address, informe o IP com máscara.</p>
   <div class="ipam-fields">
     <fieldset class="ipam-rule-editor">
       <legend id="ipam-rule-editor-title">Adicionar regra</legend>
-      <label for="ipam-scan-rule-field">Campo
+      <label class="modal-form-field" for="ipam-scan-rule-field">Campo
         <select id="ipam-scan-rule-field">
           <option value="INTERFACE">Interface</option>
           <option value="IP_ADDRESS">IP Address</option>
         </select>
       </label>
-      <label for="ipam-scan-rule-operator">Operador
+      <label class="modal-form-field" for="ipam-scan-rule-operator">Operador
         <select id="ipam-scan-rule-operator">
           <option value="PATTERN">Padrão com *</option>
           <option value="EQUALS">Igual a</option>
@@ -458,7 +447,7 @@
           <option value="ENDS_WITH">Termina com</option>
         </select>
       </label>
-      <label for="ipam-scan-rule-value">Valor
+      <label class="modal-form-field" for="ipam-scan-rule-value">Valor
         <input id="ipam-scan-rule-value" type="text" maxlength="255" placeholder="&lt;pppoe-*" aria-describedby="ipam-scan-rule-help">
       </label>
       <div class="ipam-actions">
@@ -507,7 +496,7 @@
   <tbody id="ipam-scan-rule-list"></tbody>
 </th:block>
 <th:block th:fragment="discoveryHost">
-  <div class="ipam-fields" th:if="${!scanHosts.isEmpty()}">
+  <div class="modal-form-field" th:if="${!scanHosts.isEmpty()}">
     <label id="ipam-scan-host-label" for="ipam-scan-host">Host</label>
     <div><select id="ipam-scan-host" name="hostId">
       <option value="">Selecione um equipamento</option>
@@ -525,8 +514,8 @@
   </tr></thead>
   <tbody id="ipam-scan-rows"></tbody>
 </th:block>
-<div th:fragment="discoveryActions" class="ipam-actions">
-  <button id="ipam-scan-cancel" type="button" class="system-button"><svg th:replace="~{shell :: icon('close')}"></svg>Cancelar</button>
+<th:block th:fragment="discoveryActions">
+  <button th:replace="~{design-system :: modalButton('ipam-scan-cancel', null, 'Cancelar', 'close', false, false)}"></button>
   <button id="ipam-scan-rules-save" type="button" class="system-button system-button-primary" hidden disabled>
     <svg th:replace="~{shell :: icon('check')}"></svg><span>Salvar</span>
   </button>
@@ -536,6 +525,6 @@
   <button id="ipam-scan-include" type="button" class="system-button system-button-primary" disabled>
     <svg th:replace="~{shell :: icon('plus')}"></svg><span>Incluir</span>
   </button>
-</div>
+</th:block>
 </body>
 </html>

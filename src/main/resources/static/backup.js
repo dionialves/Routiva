@@ -209,7 +209,7 @@
     const opened = { entry };
     preview = opened;
     resetDeleteConfirmation();
-    $('backup-filename').textContent = entry.filename;
+    $('backup-text-dialog-subtitle').textContent = entry.filename;
     const extension = /\.([^.]+)$/.exec(entry.filename)?.[1];
     $('backup-format').textContent = extension?.toLowerCase() === 'rsc' ? 'RouterOS (.rsc)' : extension ? `.${extension}` : 'Texto';
     lineNumbers.hidden = true;
@@ -386,7 +386,7 @@
       startingRun = false;
     }
   };
-  for (const button of document.querySelectorAll('[data-close-backup-dialog], #backup-text-close, #backup-run-close')) {
+  for (const button of document.querySelectorAll('#backup-text-close, #backup-text-cancel, #backup-run-close, #backup-run-cancel')) {
     button.onclick = () => button.closest('dialog').close();
   }
   runDialog.addEventListener('cancel', event => {

@@ -5,7 +5,6 @@ import br.com.scriptping.hosts.ManagedHost;
 import br.com.scriptping.maps.MapZabbixReadings;
 import br.com.scriptping.web.BreadcrumbItem;
 import java.math.BigInteger;
-import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -104,16 +103,6 @@ public class IpamController {
                 model.addAttribute("addressHosts", addresses.editorHosts());
             }
         }
-        var byId = tree.stream().collect(Collectors.toMap(row -> row.prefix().id(), Function.identity()));
-        var breadcrumbs = new ArrayDeque<BreadcrumbItem>();
-        breadcrumbs.add(new BreadcrumbItem(detail.prefix().cidr()));
-        for (Long parent = detail.parent(); parent != null; parent = byId.get(parent).parent()) {
-            var ancestor = byId.get(parent).prefix();
-            breadcrumbs.addFirst(new BreadcrumbItem(ancestor.cidr(), "/ipam/redes/" + ancestor.id()));
-        }
-        breadcrumbs.addFirst(new BreadcrumbItem("Prefixos", "/ipam/redes"));
-        breadcrumbs.addFirst(new BreadcrumbItem("IPAM", "/ipam"));
-        model.addAttribute("breadcrumbs", breadcrumbs);
         model.addAttribute("tree", tree.subList(start, end));
         model.addAttribute("treeBaseDepth", detail.depth() + 1);
         return "ipam";
