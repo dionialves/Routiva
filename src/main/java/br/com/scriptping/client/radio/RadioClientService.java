@@ -16,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 /** Persistence and identity analysis for captured task collections. Source data remains immutable on relinking. */
 @Service
 public class RadioClientService {
+    public static final int HISTORY_PAGE_SIZE = 10;
     private final JdbcTemplate db;
     private final TransactionTemplate tx;
     private final ObjectMapper json;
@@ -311,9 +312,9 @@ public class RadioClientService {
         arguments.addAll(visible);
         Object[] params = arguments.toArray();
         var candidates = rows(historyCte + "SELECT * FROM selected_collections ORDER BY observed_to DESC, id DESC", params);
-        long offset = (long) Math.max(0, page) * 20;
+        long offset = (long) Math.max(0, page) * HISTORY_PAGE_SIZE;
         if ("observed".equals(sort) && descending) {
-            return candidates.stream().skip(offset).limit(20).map(this::collection).toList();
+            return candidates.stream().skip(offset).limit(HISTORY_PAGE_SIZE).map(this::collection).toList();
         }
         boolean needsCollection = Set.of("status", "latency", "loss").contains(sort);
         var results = needsCollection ? collectionsWithDetails(historyCte, candidates, params) : candidates;
@@ -335,7 +336,7 @@ public class RadioClientService {
             java.util.function.Function<Map<String, Object>, T> key, Comparator<T> order, long offset) {
         return rows.stream().map(row -> new HistoryKey<>(row, key.apply(row)))
             .sorted(Comparator.comparing(HistoryKey::key, Comparator.nullsLast(order)))
-            .skip(offset).limit(20).map(HistoryKey::row).toList();
+            .skip(offset).limit(HISTORY_PAGE_SIZE).map(HistoryKey::row).toList();
     }
 
     private String historyText(Map<String, Object> row, String sort) {

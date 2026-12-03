@@ -10,9 +10,8 @@
   <link rel="stylesheet" href="/availability.css?v=20261127-table-states">
   <th:block th:replace="~{design-system :: filters}"></th:block>
   <th:block th:replace="~{design-system :: picker}"></th:block>
-  <th:block th:replace="~{design-system :: analysisDialogStyles}"></th:block>
-  <link rel="stylesheet" href="/radio-clients.css?v=20261127-table-states">
-  <script src="/multi-picker.js?v=20261115-radio" defer></script><script src="/shell.js?v=20261129-submenu" defer></script><script src="/radio-clients.js?v=20261127-sort-icon" defer></script>
+  <link rel="stylesheet" href="/radio-clients.css?v=20261203-history-date">
+  <script src="/multi-picker.js?v=20261115-radio" defer></script><script src="/shell.js?v=20261129-submenu" defer></script><script src="/radio-clients.js?v=20261203-history-date" defer></script>
 </head><body class="availability-dashboard">
 <aside th:replace="~{shell :: sidebar('radio-clients')}"></aside>
 <div class="app-workspace"><header th:replace="~{shell :: topbar}"></header>
@@ -32,63 +31,120 @@
 <th:block th:fragment="sections"><thead><tr><th scope="col" aria-sort="none"><button type="button" data-radio-sort="client" class="system-table-sort">Cliente / MAC</button></th><th scope="col" aria-sort="none"><button type="button" data-radio-sort="ap" class="system-table-sort">AP</button></th><th scope="col" aria-sort="none"><button type="button" data-radio-sort="observed" class="system-table-sort">Última observação</button></th><th scope="col" aria-sort="none"><button type="button" data-radio-sort="status" class="system-table-sort">Conexão</button></th><th scope="col" aria-sort="none"><button type="button" data-radio-sort="signal" class="system-table-sort">Sinal</button></th><th scope="col" aria-sort="none"><button type="button" data-radio-sort="snr" class="system-table-sort">SNR</button></th><th scope="col" aria-sort="none"><button type="button" data-radio-sort="ccq" class="system-table-sort">TX CCQ</button></th><th scope="col" aria-sort="none"><button type="button" data-radio-sort="latency" class="system-table-sort">Latência</button></th><th scope="col" aria-sort="none"><button type="button" data-radio-sort="loss" class="system-table-sort">Perda de pacotes</button></th></tr></thead><tbody id="radio-rows"></tbody></th:block></div>
 <nav th:replace="~{design-system :: tablePagination('Paginação de clientes', 'radio-pagination', 'clientes', 'radio-rows', null)}"></nav>
 </section></main></div>
-<div th:replace="~{design-system :: analysisDialog('radio-dialog', 'radio-title', 'radio-description', ~{radio-clients :: content})}">
-<th:block th:fragment="content">
-<div class="analysis-dialog-layout">
-<header th:replace="~{design-system :: modalHeader('radio-title', 'Cliente Rádio', 'radio-description', 'Identificação do cliente e informações de conexão.', 'wifi', 'radio-close', 'Fechar cliente')}"></header>
-<div class="analysis-tabs" role="tablist" aria-label="Dados do cliente">
-  <button type="button" id="radio-overview-tab" role="tab" aria-selected="true" aria-controls="radio-overview"><svg th:replace="~{shell :: icon('file')}"></svg>Visão geral</button>
-  <button type="button" id="radio-history-tab" role="tab" tabindex="-1" aria-selected="false" aria-controls="radio-history"><svg th:replace="~{shell :: icon('chart-line')}"></svg>Histórico</button>
-</div>
-<section class="analysis-body" id="radio-overview" role="tabpanel" aria-labelledby="radio-overview-tab" tabindex="0">
-<div class="radio-summary-grid" aria-label="Resumo da conexão">
-<article class="radio-summary-card"><span class="radio-summary-icon"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M4 20v-3m5 3v-7m5 7V9m5 11V4"/></svg></span><div><span>Sinal (RSSI)</span><strong id="radio-summary-signal">—</strong></div></article>
-<article class="radio-summary-card"><span class="radio-summary-icon"><svg th:replace="~{shell :: icon('wifi')}"></svg></span><div><span>Conexão</span><strong id="radio-summary-status">—</strong></div></article>
-<article class="radio-summary-card"><span class="radio-summary-icon"><svg th:replace="~{shell :: icon('arrows-left-right')}"></svg></span><div><span>Latência</span><strong id="radio-summary-latency">—</strong></div></article>
-<article class="radio-summary-card"><span class="radio-summary-icon"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 19 14-14"/><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/></svg></span><div><span>Perda de pacotes</span><strong id="radio-summary-loss">—</strong></div></article>
-</div>
-<section class="radio-identity-panel" aria-labelledby="radio-identity-title"><header class="radio-identity-header">
-  <h3 id="radio-identity-title"><svg th:replace="~{shell :: icon('info')}"></svg>Informações do cliente</h3>
-</header><div id="radio-details"></div></section>
+<dialog th:replace="~{design-system :: standardModal('radio-dialog', null, 'Cliente Rádio',
+    'Identificação do cliente e informações de conexão.', 'radio-close', 'Dados do cliente',
+    ~{radio-clients :: clientTabs}, 'radio-client-scroll', ~{radio-clients :: clientBody}, null, ~{radio-clients :: clientActions})}">
+<th:block th:fragment="clientTabs">
+  <button th:replace="~{design-system :: modalTab('radio-overview-tab', 'radio-overview', 'Visão geral', true)}"></button>
+  <button th:replace="~{design-system :: modalTab('radio-history-tab', 'radio-history', 'Histórico', false)}"></button>
+</th:block>
+<th:block th:fragment="clientBody">
+<section class="modal-form-sections" id="radio-overview" role="tabpanel" aria-labelledby="radio-overview-tab" tabindex="0">
+<section aria-labelledby="radio-summary-title">
+  <h3 id="radio-summary-title" class="modal-section-title">Resumo da conexão</h3>
+  <dl class="radio-properties">
+    <div><dt>Sinal (RSSI)</dt><dd id="radio-summary-signal">—</dd></div>
+    <div><dt>Conexão</dt><dd id="radio-summary-status">—</dd></div>
+    <div><dt>Latência</dt><dd id="radio-summary-latency">—</dd></div>
+    <div><dt>Perda de pacotes</dt><dd id="radio-summary-loss">—</dd></div>
+  </dl>
+</section>
+<section aria-labelledby="radio-identity-title">
+  <h3 class="modal-section-title" id="radio-identity-title">Informações do cliente</h3>
+  <div id="radio-details"></div>
+</section>
 <form id="radio-binding" class="connection-form" hidden>
-<h3>Vincular login</h3><p>O vínculo será usado nas próximas visitas quando o IXC estiver indisponível. Coletas de proprietários anteriores serão preservadas.</p>
-<div class="radio-binding-fields"><label for="radio-login">Login IXC<input id="radio-login" maxlength="255" autocomplete="off" required></label>
-<label for="radio-from">Início da associação<input id="radio-from" type="datetime-local" step="1" required></label></div>
-<div class="radio-binding-actions"><button class="system-button" type="submit"><svg th:replace="~{shell :: icon('search')}"></svg>Revisar vínculo</button></div><p id="radio-binding-preview" role="status"></p>
+<h3 class="modal-section-title">Vincular login</h3><p>O vínculo será usado nas próximas visitas quando o IXC estiver indisponível. Coletas de proprietários anteriores serão preservadas.</p>
+<div th:replace="~{design-system :: modalFieldAction('radio-login', 'Login IXC', ~{radio-clients :: bindingControls})}">
+  <th:block th:fragment="bindingControls">
+    <input type="text" id="radio-login" maxlength="255" autocomplete="off" required>
+    <button type="submit" class="system-button"><svg th:replace="~{shell :: icon('search')}"></svg>Vincular</button>
+  </th:block>
+</div>
+<p id="radio-binding-preview" role="status"></p>
 <button id="radio-binding-confirm" class="system-button system-button-primary" type="button" hidden><svg th:replace="~{shell :: icon('check')}"></svg>Confirmar vínculo</button>
 </form></section>
-<section class="analysis-body" id="radio-history" role="tabpanel" aria-labelledby="radio-history-tab" tabindex="0" hidden><div th:replace="~{design-system :: dataTable('Histórico de coletas do cliente', ~{radio-clients :: historySections})}"><th:block th:fragment="historySections"><thead><tr><th scope="col">MAC</th><th scope="col">Data da coleta</th><th scope="col">AP</th><th scope="col">Sinal</th><th scope="col">Conexão</th><th scope="col">SNR</th><th scope="col">TX CCQ</th><th scope="col">Latência</th><th scope="col">Perda de pacotes</th></tr></thead><tbody id="radio-history-items"></tbody></th:block></div><nav th:replace="~{design-system :: tablePagination('Paginação do histórico', 'radio-history-pagination', 'coletas', 'radio-history-items', null)}"></nav></section>
+<section id="radio-history" th:attr="data-page-size=${historyPageSize}" role="tabpanel" aria-labelledby="radio-history-tab" tabindex="0" hidden><div th:replace="~{design-system :: dataTable('Histórico de coletas do cliente', ~{radio-clients :: historySections})}"><th:block th:fragment="historySections"><thead><tr><th scope="col" aria-sort="descending">Data da coleta</th><th scope="col">AP</th><th scope="col">Sinal</th><th scope="col">Conexão</th><th scope="col">TX CCQ</th><th scope="col">Latência</th><th scope="col">Perda de pacotes</th></tr></thead><tbody id="radio-history-items"></tbody></th:block></div><nav th:replace="~{design-system :: tablePagination('Paginação do histórico', 'radio-history-pagination', 'coletas', 'radio-history-items', null)}"></nav></section>
 <p id="radio-dialog-state" role="status" aria-live="polite"></p>
-<footer th:replace="~{design-system :: modalFooter(~{radio-clients :: clientDialogFooter})}">
-  <th:block th:fragment="clientDialogFooter">
-    <div class="settings-actions">
-      <button id="radio-delete" type="button" class="system-button system-button-danger" title="Exclusão indisponível para clientes rádio" disabled><svg th:replace="~{shell :: icon('trash-2')}"></svg>Excluir</button>
-      <button id="radio-cancel" type="button" class="system-button"><svg th:replace="~{shell :: icon('close')}"></svg>Cancelar</button>
-    </div>
-  </th:block>
-</footer>
+</th:block>
+<th:block th:fragment="clientActions">
+  <button id="radio-delete" type="button" class="system-button system-button-danger" title="Exclusão indisponível para clientes rádio" disabled><svg th:replace="~{shell :: icon('trash-2')}"></svg>Excluir</button>
+  <button th:replace="~{design-system :: modalButton('radio-cancel', null, 'Cancelar', 'close', false, false)}"></button>
+</th:block>
+</dialog>
+<dialog th:replace="~{design-system :: standardModal('radio-collection-dialog', null, 'Detalhes da coleta',
+    'Informações técnicas da coleta realizada no cliente.', 'radio-collection-close-top', null, ~{},
+    'radio-collection-details', ~{radio-clients :: collectionBody}, null, ~{radio-clients :: collectionActions})}">
+<div th:fragment="collectionBody" class="modal-form-sections modal-content-inset">
+  <section>
+    <h3 class="modal-section-title">Identificação</h3>
+    <dl class="radio-properties">
+      <div><dt>Cliente (Login)</dt><dd id="radio-collection-login">—</dd></div>
+      <div><dt>MAC</dt><dd data-collection-field="MAC">—</dd></div>
+      <div><dt>Nome do rádio</dt><dd data-collection-field="Nome do rádio">—</dd></div>
+    </dl>
+  </section>
+  <section>
+    <h3 class="modal-section-title">Dados da coleta</h3>
+    <dl class="radio-properties">
+      <div><dt>AP</dt><dd data-collection-field="AP">—</dd></div>
+      <div><dt>Data da coleta</dt><dd data-collection-field="Data da coleta">—</dd></div>
+      <div><dt>Período da observação</dt><dd data-collection-field="Período da observação">—</dd></div>
+      <div><dt>Conexão</dt><dd data-collection-field="Conexão">—</dd></div>
+    </dl>
+  </section>
+  <section>
+    <h3 class="modal-section-title">Conexão e identificação</h3>
+    <dl class="radio-properties">
+      <div><dt>IP</dt><dd data-collection-field="IP">—</dd></div>
+      <div><dt>Interface</dt><dd data-collection-field="Interface">—</dd></div>
+      <div><dt>Tempo conectado</dt><dd data-collection-field="Tempo conectado">—</dd></div>
+      <div><dt>Distância</dt><dd data-collection-field="Distância">—</dd></div>
+    </dl>
+  </section>
+  <section>
+    <h3 class="modal-section-title">Qualidade do sinal</h3>
+    <dl class="radio-properties">
+      <div><dt>Sinal</dt><dd data-collection-field="Sinal">—</dd></div>
+      <div><dt>SNR</dt><dd data-collection-field="SNR">—</dd></div>
+      <div><dt>TX CCQ</dt><dd data-collection-field="TX CCQ">—</dd></div>
+    </dl>
+  </section>
+  <section>
+    <h3 class="modal-section-title">Capacidade wireless</h3>
+    <dl class="radio-properties">
+      <div><dt>P Throughput</dt><dd data-collection-field="P Throughput">—</dd></div>
+      <div><dt>TX</dt><dd data-collection-field="TX">—</dd></div>
+      <div><dt>RX</dt><dd data-collection-field="RX">—</dd></div>
+    </dl>
+  </section>
+  <section>
+    <h3 class="modal-section-title">Amostras da coleta</h3>
+    <dl class="radio-properties">
+      <div><dt>Amostras de Sinal</dt><dd data-collection-field="Amostras de Sinal">—</dd></div>
+      <div><dt>Amostras de SNR</dt><dd data-collection-field="Amostras de SNR">—</dd></div>
+      <div><dt>Amostras de TX CCQ</dt><dd data-collection-field="Amostras de TX CCQ">—</dd></div>
+      <div><dt>Amostras de P Throughput</dt><dd data-collection-field="Amostras de P Throughput">—</dd></div>
+      <div><dt>Amostras de TX</dt><dd data-collection-field="Amostras de TX">—</dd></div>
+      <div><dt>Amostras de RX</dt><dd data-collection-field="Amostras de RX">—</dd></div>
+      <div><dt>Total de leituras</dt><dd data-collection-field="Total de leituras">—</dd></div>
+    </dl>
+  </section>
+  <section>
+    <h3 class="modal-section-title">Diagnóstico</h3>
+    <dl class="radio-properties">
+      <div><dt>Motivo da conexão</dt><dd data-collection-field="Motivo da conexão">—</dd></div>
+      <div><dt>Resumo do diagnóstico</dt><dd data-collection-field="Resumo do diagnóstico">—</dd></div>
+      <div><dt>Horário do diagnóstico</dt><dd data-collection-field="Horário do diagnóstico">—</dd></div>
+    </dl>
+  </section>
+  <section>
+    <h3 class="modal-section-title">Teste ICMP</h3>
+    <div id="radio-collection-icmp"></div>
+  </section>
 </div>
-</th:block></div>
-<div th:replace="~{design-system :: formDialog('radio-collection-dialog', 'radio-collection-title', 'radio-collection-description', ~{radio-clients :: collectionContent})}"><th:block th:fragment="collectionContent">
-<div class="form-dialog-frame">
-<header th:replace="~{design-system :: modalHeader('radio-collection-title', 'Detalhes da coleta', 'radio-collection-description', 'Informações técnicas da coleta realizada no cliente.', 'wifi', 'radio-collection-close-top', 'Fechar detalhes da coleta')}"></header>
-<div id="radio-collection-details" class="form-dialog-content collection-content">
-<div class="collection-identity"><div><span class="collection-icon"><svg th:replace="~{shell :: icon('user')}"></svg></span><div><span>Cliente (Login)</span><strong id="radio-collection-login">—</strong></div></div><div><span class="collection-icon"><svg th:replace="~{shell :: icon('monitor')}"></svg></span><div><span>MAC</span><strong data-collection-field="MAC">—</strong></div></div><div><span class="collection-icon"><svg th:replace="~{shell :: icon('radio-tower')}"></svg></span><div><span>Nome do rádio</span><strong data-collection-field="Nome do rádio">—</strong></div></div></div>
-<div class="collection-summary"><article class="collection-summary-card"><span class="collection-icon"><svg th:replace="~{shell :: icon('radio-tower')}"></svg></span><div><span>AP</span><strong data-collection-field="AP">—</strong></div></article><article class="collection-summary-card"><span class="collection-icon"><svg th:replace="~{shell :: icon('calendar-days')}"></svg></span><div><span>Data da coleta</span><strong data-collection-field="Data da coleta">—</strong></div></article><article class="collection-summary-card"><span class="collection-icon"><svg th:replace="~{shell :: icon('clock-3')}"></svg></span><div><span>Período da observação</span><strong data-collection-field="Período da observação">—</strong></div></article><article class="collection-summary-card collection-status"><span class="collection-icon"><span class="collection-status-dot" aria-hidden="true"></span></span><div><span>Conexão</span><strong data-collection-field="Conexão">—</strong></div></article></div>
-<div class="collection-technical-grid">
-<section class="collection-panel"><h3><svg th:replace="~{shell :: icon('info')}"></svg>Conexão e identificação</h3><dl class="collection-properties"><div><dt>IP</dt><dd data-collection-field="IP">—</dd></div><div><dt>Interface</dt><dd data-collection-field="Interface">—</dd></div><div><dt>Tempo conectado</dt><dd data-collection-field="Tempo conectado">—</dd></div><div><dt>Distância</dt><dd data-collection-field="Distância">—</dd></div></dl></section>
-<section class="collection-panel"><h3><svg th:replace="~{shell :: icon('chart-column')}"></svg>Qualidade do sinal</h3><div class="collection-quality"><div class="collection-metric"><div><span>Sinal</span><strong data-collection-field="Sinal">—</strong></div></div><div class="collection-metric"><div><span>SNR</span><strong data-collection-field="SNR">—</strong></div></div><div class="collection-metric"><div><span>TX CCQ</span><strong data-collection-field="TX CCQ">—</strong></div></div></div></section>
-<section class="collection-panel"><h3><svg th:replace="~{shell :: icon('arrow-up-right')}"></svg>Capacidade wireless</h3><div class="collection-metric"><svg th:replace="~{shell :: icon('pulse')}"></svg><div><span>P Throughput</span><strong data-collection-field="P Throughput">—</strong></div></div><div class="collection-rates"><div class="collection-metric"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg><div><span>TX</span><strong data-collection-field="TX">—</strong></div></div><div class="collection-metric"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16m-7-7 7 7 7-7"/></svg><div><span>RX</span><strong data-collection-field="RX">—</strong></div></div></div></section>
-<section class="collection-panel"><h3><svg th:replace="~{shell :: icon('layers')}"></svg>Amostras da coleta</h3><div class="collection-samples"><dl class="collection-properties"><div><dt>Amostras de Sinal</dt><dd data-collection-field="Amostras de Sinal">—</dd></div><div><dt>Amostras de SNR</dt><dd data-collection-field="Amostras de SNR">—</dd></div><div><dt>Amostras de TX CCQ</dt><dd data-collection-field="Amostras de TX CCQ">—</dd></div></dl><dl class="collection-properties"><div><dt>Amostras de P Throughput</dt><dd data-collection-field="Amostras de P Throughput">—</dd></div><div><dt>Amostras de TX</dt><dd data-collection-field="Amostras de TX">—</dd></div><div><dt>Amostras de RX</dt><dd data-collection-field="Amostras de RX">—</dd></div></dl></div><div class="collection-total"><span>Total de leituras</span><strong data-collection-field="Total de leituras">—</strong></div></section>
-<section class="collection-panel collection-diagnosis"><h3><svg th:replace="~{shell :: icon('pulse')}"></svg>Diagnóstico</h3><div class="collection-diagnosis-columns"><dl class="collection-properties"><div><dt>Motivo da conexão</dt><dd data-collection-field="Motivo da conexão">—</dd></div><div><dt>Resumo do diagnóstico</dt><dd data-collection-field="Resumo do diagnóstico">—</dd></div><div><dt>Horário do diagnóstico</dt><dd data-collection-field="Horário do diagnóstico">—</dd></div></dl><div id="radio-collection-icmp"></div></div></section>
-</div></div>
-<footer th:replace="~{design-system :: modalFooter(~{radio-clients :: collectionDialogFooter})}">
-  <th:block th:fragment="collectionDialogFooter">
-    <div class="settings-actions">
-      <button id="radio-collection-cancel" type="button" class="system-button"><svg th:replace="~{shell :: icon('close')}"></svg>Cancelar</button>
-    </div>
-  </th:block>
-</footer>
-</div>
-</th:block></div>
+<th:block th:fragment="collectionActions">
+  <button th:replace="~{design-system :: modalButton('radio-collection-cancel', null, 'Cancelar', 'close', false, false)}"></button>
+</th:block>
+</dialog>
 </body></html>

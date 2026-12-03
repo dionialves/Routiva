@@ -25,17 +25,31 @@ class RadioClientPageTests {
         assertThat(html).contains("Clientes Rádio", "hosts-table", "form-dialog", "role=\"tablist\"", "aria-controls=\"radio-history\"", "Vincular login");
         assertThat(html).contains("Informações do cliente", "Visão geral", "Histórico", "Sinal (RSSI)",
             "id=\"radio-summary-signal\"", "id=\"radio-summary-status\"", "id=\"radio-summary-latency\"", "id=\"radio-summary-loss\"");
-        assertThat(html).contains("app-modal-footer", "id=\"radio-cancel\"",
+        assertThat(html).contains("form-dialog-footer", "id=\"radio-cancel\"",
             "id=\"radio-delete\"", "system-button-danger", "Exclusão indisponível para clientes rádio");
         assertThat(html).doesNotContain("Copiar todos", "radio-copy-all", "Identificação e status", "Métricas por coleta", "id=\"radio-summary-ap\"", "id=\"radio-summary-date\"",
             "id=\"radio-summary-connection\"", "id=\"radio-summary-interface\"");
         assertThat(html.split("id=\"radio-overview\"", -1)).hasSize(2);
-        assertThat(html.split("id=\"radio-title\"", -1)).hasSize(2);
+        assertThat(html.split("id=\"radio-dialog-title\"", -1)).hasSize(2);
         assertThat(html).containsSubsequence("id=\"radio-collection-dialog\"", "form-dialog-frame",
-            "id=\"radio-collection-close-top\"", "id=\"radio-collection-details\"",
-            "app-modal-footer", "id=\"radio-collection-cancel\"");
+            "id=\"radio-collection-close-top\"", "modal-header-divider", "id=\"radio-collection-details\"",
+            "form-dialog-footer", "id=\"radio-collection-cancel\"");
         assertThat(html).doesNotContain("id=\"radio-collection-delete\"");
     }
+    @Test void bindingStartsAtConfirmationEvenIfAnOlderClientSendsADate() throws Exception {
+        long before = System.currentTimeMillis();
+        mvc.perform(post("/api/clients/radio/client-1/binding")
+                .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+                .contentType("application/json")
+                .content("{\"login\":\"alice\",\"confirm\":true,\"from\":1}"))
+            .andExpect(status().isOk());
+        var start = org.mockito.ArgumentCaptor.forClass(Long.class);
+        org.mockito.Mockito.verify(clients).manual(org.mockito.ArgumentMatchers.eq("client-1"),
+            org.mockito.ArgumentMatchers.eq("alice"), start.capture(), org.mockito.ArgumentMatchers.eq("user"),
+            org.mockito.ArgumentMatchers.eq(true));
+        assertThat(start.getValue()).isBetween(before, System.currentTimeMillis());
+    }
+
     @Test void browserVisitPersistenceEndpointHasBeenRemoved() throws Exception {
         mvc.perform(post("/api/ap/ap/radio-visits/visit/close")
                 .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))

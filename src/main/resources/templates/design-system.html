@@ -4,7 +4,7 @@
 <link th:fragment="actions" rel="stylesheet" href="/buttons.css?v=20261203-button-group">
 <link th:fragment="filters" rel="stylesheet" href="/query-filters.css?v=20261203-segmented-radio">
 <link th:fragment="layout" rel="stylesheet" href="/page-layout.css?v=20261129-breadcrumb-color">
-<link th:fragment="dialogStyles" rel="stylesheet" href="/form-dialog.css?v=20261203-modal-field-border">
+<link th:fragment="dialogStyles" rel="stylesheet" href="/form-dialog.css?v=20261203-modal-control-row">
 <link th:fragment="picker" rel="stylesheet" href="/multi-picker.css?v=20261201-picker-width">
 <link th:fragment="analysisDialogStyles" rel="stylesheet" href="/analysis-dialog.css?v=20261127-table-review">
 </head><body>
@@ -54,7 +54,13 @@
         th:replace="~{design-system :: modalDialog(${dialogId}, ${titleId}, ${descriptionId}, ${content}, 'analysis-dialog')}"></dialog>
 <dialog th:fragment="standardModal(dialogId, formId, title, description, closeId, tabsLabel, tabs, scrollId, body, errorId, actions)"
         th:replace="~{design-system :: modalDialog(${dialogId}, |${dialogId}-title|, ${description != null ? dialogId + '-subtitle' : null}, ~{design-system :: standardModalFrame}, 'app-modal-adaptive standard-modal')}"></dialog>
-<form th:fragment="standardModalFrame" th:id="${formId}" class="connection-form form-dialog-frame">
+<th:block th:fragment="standardModalFrame">
+  <form th:if="${formId != null}" th:id="${formId}" class="connection-form form-dialog-frame"
+        th:insert="~{design-system :: standardModalContents}"></form>
+  <div th:if="${formId == null}" class="form-dialog-frame"
+       th:insert="~{design-system :: standardModalContents}"></div>
+</th:block>
+<th:block th:fragment="standardModalContents">
   <header th:replace="~{design-system :: modalHeader(|${dialogId}-title|, ${title}, |${dialogId}-subtitle|, ${description}, null, ${closeId}, 'Fechar modal')}"></header>
   <div th:if="${tabsLabel == null}" class="modal-header-divider" aria-hidden="true"></div>
   <nav th:if="${tabsLabel != null}" class="analysis-tabs" role="tablist" th:attr="aria-label=${tabsLabel}">
@@ -63,9 +69,13 @@
   <div th:id="${scrollId}" class="form-dialog-content"><th:block th:replace="${body}"></th:block></div>
   <p th:if="${errorId != null}" th:id="${errorId}" class="modal-error" role="alert"></p>
   <footer class="form-dialog-footer settings-actions"><th:block th:replace="${actions}"></th:block></footer>
-</form>
+</th:block>
 <button th:fragment="modalTab(tabId, panelId, label, selected)" type="button" role="tab" th:id="${tabId}"
         th:attr="aria-controls=${panelId},aria-selected=${selected},tabindex=${selected ? 0 : -1}" th:text="${label}"></button>
+<div th:fragment="modalFieldAction(fieldId, label, controls)" class="modal-field-action">
+  <label th:for="${fieldId}" th:text="${label}"></label>
+  <th:block th:replace="${controls}"></th:block>
+</div>
 <button th:fragment="modalButton(buttonId, labelId, label, icon, primary, disabled)" th:id="${buttonId}"
         th:type="${primary ? 'submit' : 'button'}" class="system-button"
         th:classappend="${primary ? 'system-button-primary' : ''}" th:disabled="${disabled}">

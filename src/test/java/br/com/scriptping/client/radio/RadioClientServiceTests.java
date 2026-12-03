@@ -72,7 +72,15 @@ class RadioClientServiceTests {
                 && Arrays.equals(call.getMethod().getParameterTypes(),
                     new Class<?>[] { String.class, org.springframework.jdbc.core.RowMapper.class, Object[].class })).count()).isEqualTo(5);
         for (var client : clients) {
-            assertThat(client.get("latest")).isEqualTo(service.history(client.get("id").toString(), 0).getFirst());
+            String clientId = client.get("id").toString();
+            var firstPage = service.history(clientId, 0);
+            var secondPage = service.history(clientId, 1);
+            assertThat(firstPage).hasSize(10);
+            assertThat(secondPage).hasSize(10);
+            assertThat(service.history(clientId, 2)).hasSize(5);
+            assertThat((Long) firstPage.getLast().get("observed_to"))
+                .isGreaterThan((Long) secondPage.getFirst().get("observed_to"));
+            assertThat(client.get("latest")).isEqualTo(firstPage.getFirst());
             assertThat(client.get("observedFrom")).isEqualTo(now - 50000);
             assertThat(((Map<?, ?>) client.get("lastSeen")).containsKey("raw_data")).isFalse();
         }

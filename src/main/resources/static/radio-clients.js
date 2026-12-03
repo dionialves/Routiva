@@ -15,8 +15,8 @@
   const historyMetric = (n, unit) => n == null ? '—' : format(n, unit);
   function historyValues(c) {
     const v = tableValues({ latest:c });
-    return [c.mac || '—', date(c.observed_to), c.data?.apName || c.host_id || '—', historyMetric(v.signal, 'dBm'),
-      v.statusLabel === '-' ? '—' : v.statusLabel, historyMetric(v.snr, 'dB'), historyMetric(v.ccq, '%'), historyMetric(v.latency, 'ms'), historyMetric(v.loss, '%')];
+    return [date(c.observed_to), c.data?.apName || c.host_id || '—', historyMetric(v.signal, 'dBm'),
+      v.statusLabel === '-' ? '—' : v.statusLabel, historyMetric(v.ccq, '%'), historyMetric(v.latency, 'ms'), historyMetric(v.loss, '%')];
   }
   function collectionFields(c) {
     const d = c.data || {}, v = tableValues({ latest:c }), test = c.latency;
@@ -135,9 +135,10 @@
   const hasFieldValue = value => value != null && !['', '-', '—'].includes(String(value).trim());
   function description(client) {
     const dl = document.createElement('dl');
+    dl.className = 'radio-properties';
     for (const [label, value] of overviewFields(client)) {
       const dt = document.createElement('dt'), dd = document.createElement('dd');
-      const property = document.createElement('div'); property.className = 'radio-property';
+      const property = document.createElement('div');
       dt.textContent = label;
       const text = document.createElement('span'); text.textContent = value; dd.append(text);
       if (['MAC', 'Login'].includes(label)) {
@@ -201,7 +202,7 @@
         tableFormat(v.signal, 'dBm'), tableFormat(v.snr, 'dB'), tableFormat(v.ccq, '%'), tableFormat(v.latency, 'ms'), tableFormat(v.loss, '%')];
       for (const value of values) { const cell = document.createElement('td'); cell.textContent = value; row.append(cell); }
       addSignalBars(row.children[4], client.latest);
-      row.children[3].dataset.connection = v.status;
+      row.children[4].dataset.connection = v.status;
       return row;
     }));
     document.querySelectorAll('[data-radio-sort]').forEach(button => {
@@ -229,24 +230,24 @@
     selected = client; trigger = source; page = 0; generation++; pending = null;
     $('radio-history-items').replaceChildren();
     globalThis.TableState?.loading('radio-history-items');
-    TablePagination.render('radio-history-pagination', 1, 20, 0);
-    $('radio-title').textContent = client.login || client.provisional_mac || 'Cliente Rádio';
+    TablePagination.render('radio-history-pagination', 1, historyPageSize, 0);
+    $('radio-dialog-title').textContent = client.login || client.provisional_mac || 'Cliente Rádio';
     $('radio-details').replaceChildren(description(client));
     const connection = tableValues(client);
     $('radio-summary-status').textContent = connection.statusLabel;
     for (const [key, severity] of [['signal', connection.signal == null ? null : client.latest?.data.signalSeverity],
       ['status', client.latest?.data.connectionSeverity]]) {
-      $('radio-summary-' + key).closest('.radio-summary-card').dataset.severity = severity ?? 'unknown';
+      $('radio-summary-' + key).dataset.severity = severity ?? 'unknown';
     }
     for (const [key, unit] of [['signal', 'dBm'], ['latency', 'ms'], ['loss', '%']])
       $('radio-summary-' + key).textContent = tableFormat(connection[key], unit);
     $('radio-binding').hidden = !!client.login; $('radio-binding').reset();
-    const at = new Date(Number(client.observedFrom));
-    $('radio-from').value = new Date(at - at.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
     $('radio-binding-preview').textContent = ''; $('radio-dialog-state').textContent = '';
     $('radio-binding-confirm').hidden = true;
     tab(false); $('radio-dialog').showModal();
+    $('radio-client-scroll').scrollTop = 0;
   }
+  const historyPageSize = Number($('radio-history').dataset.pageSize);
   let historyOrder;
   TableSort.bind('radio-history-items', order => {
     historyOrder = order;
@@ -259,18 +260,18 @@
     try {
       const params = new URLSearchParams({ page });
       if (historyOrder) {
-        params.set('sort', ['mac', 'observed', 'ap', 'signal', 'status', 'snr', 'ccq', 'latency', 'loss'][historyOrder.column]);
+        params.set('sort', ['observed', 'ap', 'signal', 'status', 'ccq', 'latency', 'loss'][historyOrder.column]);
         params.set('direction', historyOrder.direction);
       }
       const items = await request('/' + selected.id + '/history?' + params);
       if (own !== generation) return;
       $('radio-history-items').replaceChildren(...items.map(item => {
         const row = document.createElement('tr'), heading = document.createElement('th'), link = document.createElement('a');
-        heading.scope = 'row'; link.href = '#radio-collection-dialog'; link.className = 'availability-host-name'; link.textContent = item.mac || '—';
+        const [collectedAt, ...metrics] = historyValues(item);
+        heading.scope = 'row'; link.href = '#radio-collection-dialog'; link.className = 'system-table-link'; link.textContent = collectedAt;
         link.setAttribute('aria-haspopup', 'dialog'); link.setAttribute('aria-controls', 'radio-collection-dialog');
         link.onclick = event => {
           event.preventDefault(); collectionTrigger = link;
-          $('radio-collection-title').textContent = 'Detalhes da coleta';
           const values = new Map(collectionFields(item));
           values.set('Período da observação', observationPeriod(item));
           const distance = item.data.distance;
@@ -296,7 +297,7 @@
             const message = document.createElement('p'); message.textContent = test.message; content.append(icon, message);
           }
           else {
-            const dl = document.createElement('dl'); dl.className = 'collection-properties';
+            const dl = document.createElement('dl'); dl.className = 'radio-properties';
             for (const [label, value] of test.fields) {
               const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
               dt.textContent = label; dd.textContent = value; row.append(dt, dd); dl.append(row);
@@ -308,28 +309,34 @@
           $('radio-collection-details').scrollTop = 0;
         };
         heading.append(link); row.append(heading);
-        for (const value of historyValues(item).slice(1)) { const cell = document.createElement('td'); cell.textContent = value; row.append(cell); }
-        addSignalBars(row.children[3], item);
-        row.children[4].dataset.connection = tableValues({ latest:item }).status;
-        row.children[4].dataset.severity = item.data.connectionSeverity ?? 'unknown';
+        for (const value of metrics) { const cell = document.createElement('td'); cell.textContent = value; row.append(cell); }
+        addSignalBars(row.children[2], item);
+        row.children[3].dataset.connection = tableValues({ latest:item }).status;
+        row.children[3].dataset.severity = item.data.connectionSeverity ?? 'unknown';
         return row;
       }));
       globalThis.TableState?.done('radio-history-items');
-      TablePagination.render('radio-history-pagination', page + 1, 20, items.totalCount ?? page * 20 + items.length,
+      TablePagination.render('radio-history-pagination', page + 1, historyPageSize, items.totalCount ?? page * historyPageSize + items.length,
         target => { page = target - 1; loadHistory(); });
     } catch (error) { if (own === generation) globalThis.TableState?.error('radio-history-items', error.message); }
   }
   $('radio-binding').onsubmit = async event => {
     event.preventDefault(); $('radio-binding-confirm').hidden = true;
-    pending = { login: $('radio-login').value.trim(), from: new Date($('radio-from').value).getTime(), confirm: false };
+    pending = { login: $('radio-login').value.trim(), confirm: false };
+    const reviewed = pending;
     try {
-      const preview = await request('/' + selected.id + '/binding', pending);
+      const preview = await request('/' + selected.id + '/binding', reviewed);
+      if (pending !== reviewed) return;
       const periods = preview.periods.map(p => `${p.client_id}: ${date(p.valid_from)} até ${p.valid_to == null ? 'atual' : date(p.valid_to)}`).join('; ');
-      $('radio-binding-preview').textContent = `Destino: ${preview.target?.login || pending.login} (${preview.target?.id || 'cadastro atual'}). ${preview.collections} coletas serão incorporadas. Início: ${date(preview.from)}. Vínculos anteriores: ${periods || 'nenhum'}.`;
+      $('radio-binding-preview').textContent = `Destino: ${preview.target?.login || pending.login} (${preview.target?.id || 'cadastro atual'}). ${preview.collections} coletas serão incorporadas. O vínculo começa na confirmação. Vínculos anteriores: ${periods || 'nenhum'}.`;
       $('radio-binding-confirm').hidden = false;
-    } catch (error) { $('radio-binding-preview').textContent = error.message; }
+    } catch (error) { if (pending === reviewed) $('radio-binding-preview').textContent = error.message; }
   };
-  for (const name of ['radio-login', 'radio-from']) $(name).oninput = () => { pending = null; $('radio-binding-confirm').hidden = true; };
+  $('radio-login').oninput = () => {
+    pending = null;
+    $('radio-binding-preview').textContent = '';
+    $('radio-binding-confirm').hidden = true;
+  };
   $('radio-binding-confirm').onclick = async () => {
     if (!pending) return;
     $('radio-binding-confirm').disabled = true;

@@ -47,9 +47,9 @@ test('overview contains only the requested identity fields', () => {
 test('history presents one row of metrics and keeps total loss distinct from no test', () => {
   const c = { ...collection, latency:{ data:{ latency:null, loss:100 } } };
   const values = historyValues(c);
-  assert.equal(values.length,9); assert.equal(values[3],'-70 dBm');
-  assert.equal(values[7],'—'); assert.equal(values[8],'100 %');
-  assert.equal(historyValues(collection)[8],'—');
+  assert.equal(values.length,7); assert.equal(values[2],'-70 dBm');
+  assert.equal(values[5],'—'); assert.equal(values[6],'100 %');
+  assert.equal(historyValues(collection)[6],'—');
 });
 
 test('collection details retain information omitted from the compact history', () => {
