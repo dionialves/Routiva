@@ -1466,14 +1466,12 @@ function updateLinkEndpoints() {
     const binding = node?.hostId ? inventory.find(host => host.id === node.hostId)
       : node?.groupId ? groups.find(group => group.id === node.groupId) : null;
     const name = binding?.name || node?.name || 'Equipamento indisponível';
-    const id = node?.hostId || node?.groupId;
     const selectedHost = node?.groupId && inventory.find(host => host.id === connectionHostId(node, index));
-    const identity = name + (id ? ' · ID ' + id : '') + (selectedHost ? ' · Host: ' + selectedHost.name : '');
+    const identity = name + (selectedHost ? ' · Host: ' + selectedHost.name : '');
     $('link-' + side).value = name;
     $('link-' + side).title = name;
     const interfaceName = (mapped ? selectedInterface : port?.name) || 'Interface não selecionada';
     $('link-' + side + '-interface').textContent = interfaceName;
-    $('link-' + side + '-identity').textContent = id ? ' · ID ' + id : '';
     drawLinkEndpointArt($('link-' + side + '-art'), node);
     const speed = (!mapped || selectedInterface === port?.name) && port?.speed;
     $('link-' + side + '-capacity').hidden = !speed || /^(unknown|auto|0(?:bps)?)$/i.test(speed);

@@ -123,8 +123,6 @@ test('endpoint summaries follow interface selection without changing the link', 
   run('updateLinkEndpoints()');
   assert.equal($('link-from-interface').textContent, 'sfp-sfpplus2');
   assert.equal($('link-to-interface').textContent, 'ether3');
-  assert.equal($('link-from-identity').textContent, ' · ID h1');
-  assert.equal($('link-to-identity').textContent, ' · ID g1');
   assert.match($('connection-host-a').textContent, /Switch Core/);
   assert.equal($('link-from-capacity').hidden, true);
   assert.equal(context.checkpoints, 0);
@@ -146,7 +144,7 @@ test('endpoint badge uses measured speed and never infers speed from port capaci
   run("current.layout.nodes[0].ports[0].speed = '1Gbps'; updateLinkEndpoints()");
   assert.equal($('link-from-capacity').hidden, false);
   assert.equal($('link-from-capacity').textContent, '1Gbps');
-  assert.equal($('connection-host-a').textContent, 'Switch Core · ID h1');
+  assert.equal($('connection-host-a').textContent, 'Switch Core');
 });
 
 test('swap moves hosts, port summaries and complete interface choices only in the draft', () => {

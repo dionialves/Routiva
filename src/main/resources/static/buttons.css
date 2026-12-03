@@ -18,7 +18,7 @@ button.system-button {
   min-width:0 !important;
   height:var(--button-height) !important;
   min-height:var(--button-height) !important;
-  padding:7px 13px !important;
+  padding:7px var(--button-padding-inline, 13px) !important;
   border:1px solid var(--button-border) !important;
   border-radius:var(--button-radius) !important;
   background:var(--button-background) !important;

@@ -6,7 +6,7 @@
   <title>Mapas de rede • TraceOne</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <th:block th:replace="~{design-system :: base}"></th:block><link rel="stylesheet" href="/availability.css?v=20261127-table-states">
   <th:block th:replace="~{design-system :: picker}"></th:block>
-  <th:block th:replace="~{design-system :: dialogStyles}"></th:block><link rel="stylesheet" href="/single-picker.css?v=20261117-icon-picker"><link rel="stylesheet" href="/maps.css?v=20261203-standard-modal"><script src="/shell.js?v=20261129-submenu" defer></script><script src="/group-picker.js?v=20261120-disabled-options" defer></script><script src="/pop-summary.js?v=20261127-sort" defer></script><script src="/map-overview.js?v=20261115-present-states" defer></script><script src="/map-switch.js?v=20261125-pop" defer></script><script src="/map-links.js?v=20261124-line-appearance" defer></script><script src="/single-picker.js?v=20261117-icon-categories" defer></script><script src="/map-traffic.js?v=20261125-capacity-source" defer></script><script src="/map-connection-tooltip.js?v=20261125-capacity-source" defer></script><script src="/map-element-controls.js?v=20261125-scale-indicator" defer></script><script src="/group-link-interfaces.js?v=20261127-table-states" defer></script><link rel="stylesheet" href="/host-menu.css?v=20261117-host-actions"><script src="/host-menu.js?v=20261202-sidebar-icons" defer></script><script src="/maps.js?v=20261203-standard-modal" defer></script>
+  <th:block th:replace="~{design-system :: dialogStyles}"></th:block><link rel="stylesheet" href="/single-picker.css?v=20261117-icon-picker"><link rel="stylesheet" href="/maps.css?v=20261203-endpoint-divider"><script src="/shell.js?v=20261129-submenu" defer></script><script src="/group-picker.js?v=20261120-disabled-options" defer></script><script src="/pop-summary.js?v=20261127-sort" defer></script><script src="/map-overview.js?v=20261115-present-states" defer></script><script src="/map-switch.js?v=20261125-pop" defer></script><script src="/map-links.js?v=20261124-line-appearance" defer></script><script src="/single-picker.js?v=20261117-icon-categories" defer></script><script src="/map-traffic.js?v=20261125-capacity-source" defer></script><script src="/map-connection-tooltip.js?v=20261125-capacity-source" defer></script><script src="/map-element-controls.js?v=20261125-scale-indicator" defer></script><script src="/group-link-interfaces.js?v=20261127-table-states" defer></script><link rel="stylesheet" href="/host-menu.css?v=20261117-host-actions"><script src="/host-menu.js?v=20261202-sidebar-icons" defer></script><script src="/maps.js?v=20261203-endpoint-summary" defer></script>
   <th:block th:replace="~{design-system :: filters}"></th:block>
 <th:block th:replace="~{design-system :: layout}"></th:block><th:block th:replace="~{design-system :: actions}"></th:block><th:block th:replace="~{host-dialog :: resources}"></th:block></head>
 <body class="availability-dashboard">
@@ -117,33 +117,36 @@
   <dialog th:replace="~{design-system :: standardModal('map-dialog', 'map-form', 'Propriedades do mapa',
     null, 'close-map-header', null, ~{},
     null, ~{maps :: mapBody}, 'map-error', ~{maps :: mapActions})}">
-    <div th:fragment="mapBody" class="modal-content-inset modal-form-sections">
-      <div class="map-properties-fields">
-        <label>Nome do mapa<input id="name" required maxlength="120"></label>
-        <label>Severidade mínima dos incidentes
-          <select id="minimum-severity">
-            <option value="0">Não classificado</option>
-            <option value="1">Informação</option>
-            <option value="2">Atenção</option>
-            <option value="3">Média</option>
-            <option value="4">Alta</option>
-            <option value="5">Desastre</option>
-          </select>
-        </label>
-        <div class="map-properties-choice">
-          <span id="show-acknowledged-label">Exibir incidentes reconhecidos</span>
-          <div id="show-acknowledged" role="group" aria-labelledby="show-acknowledged-label">
-            <button type="button" class="system-button" data-acknowledged="true" aria-pressed="true">Sim</button>
-            <button type="button" class="system-button" data-acknowledged="false" aria-pressed="false">Não</button>
-          </div>
+    <div th:fragment="mapBody" class="modal-form-sections modal-form-fit">
+      <div class="modal-form-field">
+        <label for="name">Nome do mapa <span aria-hidden="true">*</span></label>
+        <input id="name" required maxlength="120">
+      </div>
+      <div class="modal-form-field">
+        <label for="minimum-severity">Severidade mínima dos incidentes</label>
+        <select id="minimum-severity">
+          <option value="0">Não classificado</option>
+          <option value="1">Informação</option>
+          <option value="2">Atenção</option>
+          <option value="3">Média</option>
+          <option value="4">Alta</option>
+          <option value="5">Desastre</option>
+        </select>
+      </div>
+      <div class="modal-form-field">
+        <span id="show-acknowledged-label">Exibir incidentes reconhecidos</span>
+        <div id="show-acknowledged" class="system-button-group modal-form-segmented" role="group" aria-labelledby="show-acknowledged-label">
+          <button type="button" class="system-button" data-acknowledged="true" aria-pressed="true">Sim</button>
+          <button type="button" class="system-button" data-acknowledged="false" aria-pressed="false">Não</button>
         </div>
-        <label>Visualização inicial
-          <select id="initial-view">
-            <option value="fit">Enquadrar todos os elementos</option>
-            <option value="saved">Manter visualização salva</option>
-            <option value="current">Usar posição e zoom atuais</option>
-          </select>
-        </label>
+      </div>
+      <div class="modal-form-field">
+        <label for="initial-view">Visualização inicial</label>
+        <select id="initial-view">
+          <option value="fit">Enquadrar todos os elementos</option>
+          <option value="saved">Manter visualização salva</option>
+          <option value="current">Usar posição e zoom atuais</option>
+        </select>
       </div>
     </div>
     <th:block th:fragment="mapActions">
@@ -201,13 +204,15 @@
     </th:block>
   </dialog>
   <th:block th:remove="all">
-    <article th:fragment="linkEndpoint(side, label, icon)" class="link-endpoint">
+    <article th:fragment="linkEndpoint(side, label, icon)" class="form-dialog-section link-endpoint">
       <h3><svg th:replace="~{shell :: icon(${icon})}"></svg><span th:text="${label}"></span></h3>
       <div class="link-endpoint-details">
-        <svg class="link-endpoint-art" th:id="|link-${side}-art|" aria-hidden="true"></svg>
-        <div>
+        <div class="link-endpoint-device">
+          <svg class="link-endpoint-art" th:id="|link-${side}-art|" aria-hidden="true"></svg>
+        </div>
+        <div class="link-endpoint-info">
           <input th:id="|link-${side}|" readonly th:attr="aria-label=${label}">
-          <p><span th:id="|link-${side}-interface|"></span><small th:id="|link-${side}-identity|"></small></p>
+          <p class="link-endpoint-meta"><svg th:replace="~{shell :: icon('network')}"></svg><span th:id="|link-${side}-interface|"></span></p>
           <span th:id="|link-${side}-capacity|" class="link-capacity" hidden></span>
         </div>
       </div>
