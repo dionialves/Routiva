@@ -368,7 +368,7 @@ public class ZabbixClient {
         var params = new LinkedHashMap<String, Object>();
         params.put("eventids", List.of(eventId));
         params.put("action", action);
-        params.put("message", message);
+        if (message != null) params.put("message", message);
         if (severity != null) params.put("severity", severity);
         if (session == null) login();
         var root = request("event.acknowledge", params, session);

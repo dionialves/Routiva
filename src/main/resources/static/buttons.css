@@ -75,6 +75,19 @@ button.system-button-icon-only {
   width:var(--button-height) !important;
   padding:7px !important;
 }
+.system-button-group { display:inline-flex; }
+.system-button-group > button.system-button:not(:last-child) { border-start-end-radius:0 !important; border-end-end-radius:0 !important; }
+.system-button-group > button.system-button:not(:first-child) { border-start-start-radius:0 !important; border-end-start-radius:0 !important; }
+.system-button-group > button.system-button + button.system-button { margin-inline-start:-1px; }
+.system-button-group > button.system-button[aria-pressed=true] {
+  z-index:1;
+  background:color-mix(in srgb, var(--cyan) 20%, var(--button-background)) !important;
+  border-color:var(--cyan) !important;
+  color:var(--cyan) !important;
+  box-shadow:none;
+}
+.system-button-group > button.system-button:focus-visible { z-index:2; }
+
 #maps .map-options button.system-button { width:100% !important; justify-content:flex-start !important; margin-block:3px; }
 @media(prefers-reduced-motion:reduce) { button.system-button { transition:none; } }
 

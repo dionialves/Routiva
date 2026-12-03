@@ -1,4 +1,4 @@
-/* One filtered snapshot per refresh; period pagination and durations stay local. */
+/* One filtered snapshot per refresh; pagination and durations stay local. */
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -11,12 +11,23 @@
   const eventId = initial.get('eventId') || '';
   let snapshot, calendarDay;
   const periods = [
-    { id: 'today', label: 'Hoje', expanded: true, page: 1 },
-    { id: 'yesterday', label: 'Ontem', expanded: true, page: 1 },
-    { id: 'week', label: 'Últimos 7 dias', expanded: true, page: 1 },
-    { id: 'older', label: 'Anteriores', expanded: !!eventId, page: 1 },
+    { id: 'today', label: 'Hoje' },
+    { id: 'yesterday', label: 'Ontem' },
+    { id: 'week', label: 'Últimos 7 dias' },
+    { id: 'older', label: 'Anteriores' },
   ];
   const size = 50;
+  let page = 1;
+  let listView = false;
+  const viewKey = 'routiva.incidents.view';
+  try { listView = localStorage.getItem(viewKey) === 'list'; } catch {}
+  const selection = new Set();
+  let rowCheckboxes = [];
+  let filtersPending = false;
+  const groupedViewButton = $('incident-view-grouped');
+  const listViewButton = $('incident-view-list');
+  const selectAll = $('incident-select-all');
+  const bulkOpen = $('incident-bulk-open');
   const storageKey = 'routiva.incidents.filters';
   const severityOptions = [...document.querySelectorAll('[data-incident-severity]')];
   const filterKeys = ['groupId', 'hostId', 'severity', 'incidentNames'];
@@ -79,6 +90,11 @@
     minute: '2-digit', second: '2-digit', hour12: false,
   });
   const formatDate = timestamp => timestamp > 0 ? dateFormat.format(new Date(timestamp)).replace(',', '') : '—';
+  function updateRowDate(cell, timestamp, now = Date.now()) {
+    const fullDate = cell.title;
+    cell.textContent = timestamp > 0 && now - timestamp < 86_400_000
+      ? fullDate.slice(-8) : fullDate;
+  }
   function icon(name) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('class', 'ui-icon'); svg.setAttribute('viewBox', '0 0 24 24');
@@ -100,6 +116,9 @@
     if (snapshot && dayNumber(Date.now()) !== calendarDay) render(snapshot);
     document.querySelectorAll('[data-opened-at]').forEach(node => {
       node.textContent = duration(Number(node.dataset.openedAt));
+    });
+    document.querySelectorAll('[data-incident-date]').forEach(cell => {
+      updateRowDate(cell, Number(cell.dataset.incidentDate));
     });
     updateOccurrenceTimes();
   }
@@ -130,22 +149,45 @@
       timeZone: 'UTC', day: '2-digit', month: '2-digit', ...(year ? { year: 'numeric' } : {}),
     }).format(new Date(day * 86400000));
   }
-  function incidentPager() {
-    return $('incident-pagination-template').content.firstElementChild.cloneNode(true);
+  function updateSelection() {
+    const visibleSelected = rowCheckboxes.filter(checkbox => checkbox.checked).length;
+    selectAll.checked = visibleSelected > 0 && visibleSelected === rowCheckboxes.length;
+    selectAll.indeterminate = visibleSelected > 0 && !selectAll.checked;
+    selectAll.disabled = filtersPending || rowCheckboxes.length === 0;
+    bulkOpen.disabled = !canUpdate || filtersPending || selection.size === 0;
+    bulkOpen.title = canUpdate ? '' : 'Somente administradores podem atualizar incidentes';
   }
-  function pagination(period, count, container) {
-    const nav = incidentPager();
-    nav.classList.add('incident-period-pager');
-    nav.dataset.paginationGrouped = 'true';
-    nav.setAttribute('aria-label', `Paginação: ${period.label}`);
-    TablePagination.render(nav, period.page, size, count, page => {
-      period.page = page;
-      render(snapshot);
-      document.getElementById(`incident-pager-${period.id}`)?.querySelector('[aria-current=page]')?.focus({ preventScroll: true });
-    });
-    nav.id = `incident-pager-${period.id}`;
-    container.append(nav);
+  function clearSelection() {
+    selection.clear();
+    for (const checkbox of rowCheckboxes) {
+      checkbox.checked = false;
+      checkbox.disabled = filtersPending;
+    }
+    updateSelection();
   }
+  selectAll.addEventListener('change', () => {
+    if (filtersPending) return;
+    for (const checkbox of rowCheckboxes) {
+      checkbox.checked = selectAll.checked;
+      if (checkbox.checked) selection.add(checkbox.value);
+      else selection.delete(checkbox.value);
+    }
+    updateSelection();
+  });
+  function updateViewButtons() {
+    groupedViewButton.setAttribute('aria-pressed', String(!listView));
+    listViewButton.setAttribute('aria-pressed', String(listView));
+  }
+  function setView(showList) {
+    if (listView === showList) return;
+    listView = showList;
+    try { localStorage.setItem(viewKey, listView ? 'list' : 'grouped'); } catch {}
+    updateViewButtons();
+    if (snapshot) render(snapshot);
+  }
+  updateViewButtons();
+  groupedViewButton.addEventListener('click', () => setView(false));
+  listViewButton.addEventListener('click', () => setView(true));
   function updateNameOptions(data) {
     const names = [...new Set([...selectedNames, ...data.rows.map(row => row.name)])]
       .sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -158,14 +200,14 @@
     $('incident-name-options').replaceChildren();
     refreshNamePicker = window.setupMultiPicker('name', incidentName, 'Todos os incidentes', () => {
       selectedNames = new Set([...incidentName.options].filter(option => option.selected).map(option => option.value));
-      applied = filters(); saveFilters(); periods.forEach(period => { period.page = 1; });
+      applied = filters(); saveFilters(); page = 1; clearSelection();
       if (snapshot) render(snapshot);
     });
   }
   let incidentOrder, occurrenceOrder;
   TableSort.bind('incident-rows', order => {
     incidentOrder = order;
-    periods.forEach(period => { period.page = 1; });
+    page = 1; clearSelection();
     if (snapshot) render(snapshot);
   });
   TableSort.bind('incident-trigger-rows', order => {
@@ -183,59 +225,56 @@
     const matchingRows = data.rows.filter(row => (!eventId || row.eventId === eventId)
       && (!selectedNames.size || selectedNames.has(row.name)));
     const total = eventId || selectedNames.size ? matchingRows.length : data.total;
-    for (const row of matchingRows) {
+    const chronological = matchingRows.sort((a, b) => b.timestamp - a.timestamp || a.eventId.localeCompare(b.eventId));
+    const ordered = TableSort.sort(chronological, incidentOrder, [
+      null, row => row.timestamp, row => row.severity, row => row.hosts[0]?.name, row => row.hosts[0]?.ip,
+      row => row.name, row => -row.timestamp, row => Number(row.acknowledged), row => row.messageCount,
+    ]);
+    page = Math.min(page, Math.max(1, Math.ceil(ordered.length / size)));
+    const pageRows = ordered.slice((page - 1) * size, page * size);
+    const pageIds = new Set(pageRows.map(row => row.eventId));
+    for (const id of selection) {
+      if (!pageIds.has(id)) selection.delete(id);
+    }
+    rowCheckboxes = [];
+    if (listView) renderRows(pageRows, fragment);
+    else for (const row of pageRows) {
       const age = calendarDay - dayNumber(row.timestamp);
       grouped[age <= 0 ? 0 : age === 1 ? 1 : age <= 7 ? 2 : 3].push(row);
     }
     const labels = [calendarLabel(calendarDay), calendarLabel(calendarDay - 1),
       `${calendarLabel(calendarDay - 7, false)} a ${calendarLabel(calendarDay - 2, false)}`,
       `Antes de ${calendarLabel(calendarDay - 7)}`];
-    let visible = 0;
-    periods.forEach((period, index) => {
-      const chronological = grouped[index].sort((a, b) => b.timestamp - a.timestamp || a.eventId.localeCompare(b.eventId));
-      const rows = TableSort.sort(chronological, incidentOrder, [
-        row => row.timestamp, row => row.severity, row => row.hosts[0]?.name, row => row.hosts[0]?.ip,
-        row => row.name, row => -row.timestamp, row => Number(row.acknowledged), row => row.messageCount,
-      ]);
+    if (!listView) periods.forEach((period, index) => {
+      const rows = grouped[index];
       if (!rows.length) return;
-      period.page = Math.min(period.page, Math.ceil(rows.length / size));
       const header = document.createElement('tr'); header.className = 'incident-period';
       header.dataset.period = period.id;
-      const heading = cell(header); heading.colSpan = 8;
-      const toggle = document.createElement('button'); toggle.type = 'button';
-      toggle.setAttribute('aria-expanded', String(period.expanded));
+      const heading = cell(header); heading.colSpan = 9;
+      const periodHeading = document.createElement('div'); periodHeading.className = 'incident-period-heading';
 
       const title = document.createElement('strong'); title.textContent = period.label;
       const dates = document.createElement('span'); dates.className = 'incident-period-dates'; dates.textContent = labels[index];
       const count = document.createElement('span'); count.className = 'incident-period-count';
       count.textContent = `${rows.length} ${rows.length === 1 ? 'incidente' : 'incidentes'}`;
-      toggle.append(title, dates, count, icon(period.expanded ? 'chevron-down' : 'chevron-right'));
-      toggle.addEventListener('click', () => {
-        period.expanded = !period.expanded;
-        render(snapshot);
-        document.getElementById(`incident-toggle-${period.id}`)?.focus();
-      });
-      toggle.id = `incident-toggle-${period.id}`;
-      heading.append(toggle); fragment.append(header);
-      const body = document.createDocumentFragment();
-      if (period.expanded) {
-        const start = (period.page - 1) * size;
-        const selected = rows.slice(start, start + size); visible += selected.length;
-        renderRows(selected, body, index);
-        if (rows.length > size) {
-          const footer = document.createElement('tr'); footer.className = 'incident-period-pagination';
-          const td = cell(footer); td.colSpan = 8; pagination(period, rows.length, td); body.append(footer);
-        }
-      }
-      fragment.append(body);
+      periodHeading.append(title, dates, count);
+      heading.append(periodHeading); fragment.append(header);
+      renderRows(rows, fragment);
     });
     $('incident-rows').replaceChildren(fragment);
+    updateSelection();
+    TablePagination.render('incident-pagination', page, size, ordered.length, nextPage => {
+      page = nextPage;
+      clearSelection();
+      render(snapshot);
+      $('incident-pagination').querySelector('[aria-current=page]')?.focus({ preventScroll: true });
+    });
 
     TablePagination.updateCount('incident-rows', total);
     $('incident-updated').textContent = `Última atualização: ${formatDate(data.updatedAt)}`;
     $('incident-updated').dataset.state = data.warning ? 'partial' : 'success';
     $('incident-warning').textContent = data.warning; $('incident-warning').hidden = !data.warning;
-    $('incident-range').textContent = `Exibindo ${visible} de ${total} incidentes`;
+    $('incident-range').textContent = `Exibindo ${rowCheckboxes.length} de ${total} incidentes`;
     updateLocation();
   }
   function hostName(item) {
@@ -254,20 +293,35 @@
     });
     return name;
   }
-  function renderRows(rows, fragment, index) {
-    const severityIcons = ['help', 'info', 'alert', 'circle-alert', 'alert', 'octagon-alert'];
+  function renderRows(rows, fragment) {
     for (const row of rows) {
       const tr = document.createElement('tr'); tr.dataset.severity = row.severity;
-      const date = cell(tr, formatDate(row.timestamp));
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.value = row.eventId;
+      checkbox.checked = selection.has(row.eventId);
+      checkbox.disabled = filtersPending;
+      checkbox.setAttribute('aria-label', `Selecionar ${row.name} · ${row.hosts.map(item => item.name).join(', ')} · ${formatDate(row.timestamp)}`);
+      checkbox.addEventListener('change', () => {
+        if (checkbox.checked) selection.add(row.eventId);
+        else selection.delete(row.eventId);
+        updateSelection();
+      });
+      rowCheckboxes.push(checkbox);
+      cell(tr).append(checkbox);
+      const date = cell(tr);
       date.title = formatDate(row.timestamp);
-      const parts = dateFormat.formatToParts(new Date(row.timestamp));
-      const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-      date.textContent = index < 2 ? `${values.hour}:${values.minute}:${values.second}`
-        : `${values.day}/${values.month}${index === 3 ? '/' + values.year : ''} ${values.hour}:${values.minute}`;
+      date.dataset.incidentDate = row.timestamp;
+      updateRowDate(date, row.timestamp);
       const severity = document.createElement('span'); severity.className = 'incident-severity';
-      severity.append(icon(severityIcons[row.severity] || 'help'), document.createTextNode(row.severityLabel));
+      severity.textContent = row.severityLabel;
       cell(tr).append(severity);
-      const hosts = cell(tr), addresses = cell(tr);
+      const hosts = document.createElement('div');
+      const addresses = document.createElement('div');
+      hosts.className = 'incident-host-list';
+      addresses.className = 'incident-ip-list';
+      cell(tr).append(hosts);
+      cell(tr).append(addresses);
       for (const item of row.hosts) {
         const name = hostName(item);
         const ip = document.createElement('div'); ip.className = 'incident-ip';
@@ -878,6 +932,118 @@
     if (returnFocus?.isConnected) returnFocus.focus();
     else $('incident-rows').querySelector('.incident-link')?.focus();
   });
+  function postIncidentUpdate(id, changes, signal) {
+    const token = document.querySelector('meta[name="_csrf"]')?.content;
+    const header = document.querySelector('meta[name="_csrf_header"]')?.content;
+    if (!token || !header) throw new Error('Atualize a página para renovar a sessão do formulário.');
+    return fetch(`/api/incidents/${encodeURIComponent(id)}/updates`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', [header]: token },
+      body: JSON.stringify(changes), signal,
+    });
+  }
+  const bulkDialog = $('incident-bulk-dialog');
+  const bulkForm = $('incident-bulk-form');
+  const bulkSave = $('incident-bulk-save');
+  const bulkCancel = $('incident-bulk-cancel');
+  const bulkClose = $('incident-bulk-close');
+  const bulkFields = $('incident-bulk-fields');
+  let bulkRows = [];
+  let bulkSaving = false;
+
+  const bulkChangeSeverity = $('incident-bulk-change-severity');
+  const bulkSeverityOptions = severityLabels.map((_, index) => $(`incident-bulk-severity-${index}`));
+  const bulkAcknowledge = $('incident-bulk-ack');
+  const bulkUnacknowledge = $('incident-bulk-unack');
+
+  function bulkChanges() {
+    const severityIndex = bulkChangeSeverity.checked
+      ? bulkSeverityOptions.findIndex(option => option.checked) : -1;
+    return {
+      message: $('incident-bulk-message').value.trim(),
+      severity: severityIndex < 0 ? null : severityIndex,
+      acknowledge: bulkAcknowledge.checked,
+      unacknowledge: bulkUnacknowledge.checked,
+    };
+  }
+  function hasChanges({ message, severity, acknowledge, unacknowledge }) {
+    return !!(message || severity !== null || acknowledge || unacknowledge);
+  }
+  function updateBulkSave() {
+    bulkSave.disabled = bulkSaving || !hasChanges(bulkChanges());
+  }
+  function updateBulkSeverityOptions() {
+    for (const option of bulkSeverityOptions) {
+      option.disabled = !bulkChangeSeverity.checked;
+      if (option.disabled) option.checked = false;
+    }
+    updateBulkSave();
+  }
+  bulkChangeSeverity.addEventListener('change', updateBulkSeverityOptions);
+  for (const [option, opposite] of [[bulkAcknowledge, bulkUnacknowledge], [bulkUnacknowledge, bulkAcknowledge]]) {
+    option.addEventListener('change', () => {
+      if (option.checked) opposite.checked = false;
+      updateBulkSave();
+    });
+  }
+  bulkForm.addEventListener('input', updateBulkSave);
+  bulkForm.addEventListener('change', updateBulkSave);
+  bulkOpen.addEventListener('click', () => {
+    if (bulkOpen.disabled || !snapshot) return;
+    bulkRows = snapshot.rows.filter(row => selection.has(row.eventId));
+    bulkForm.reset();
+    $('incident-bulk-count').textContent = bulkRows.length === 1
+      ? '1 incidente selecionado' : `${bulkRows.length} incidentes selecionados`;
+    $('incident-bulk-progress').textContent = '';
+    updateBulkSeverityOptions();
+    bulkDialog.showModal();
+  });
+  for (const button of [bulkCancel, bulkClose]) {
+    button.addEventListener('click', () => { if (!bulkSaving) bulkDialog.close(); });
+  }
+  bulkDialog.addEventListener('cancel', event => { if (bulkSaving) event.preventDefault(); });
+  bulkForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const changes = bulkChanges();
+    if (!canUpdate || bulkSaving || !bulkRows.length || !hasChanges(changes)) return;
+    if (!window.confirm(`Confirma atualizar ${bulkRows.length} incidentes?`)) return;
+
+    bulkSaving = true;
+    bulkFields.disabled = bulkCancel.disabled = bulkClose.disabled = true;
+    bulkSave.setAttribute('aria-busy', 'true');
+    bulkSave.classList.add('system-button-loading');
+    updateBulkSave();
+    const failures = [];
+    let updated = 0;
+    for (const [index, row] of bulkRows.entries()) {
+      $('incident-bulk-progress').textContent = `Processando ${index + 1} de ${bulkRows.length}…`;
+      try {
+        const response = await postIncidentUpdate(row.eventId, { ...changes, allowNoop: true }, AbortSignal.timeout(20000));
+        if (response.ok) updated++;
+        else failures.push(`${row.name} (ID ${row.eventId}) · ${response.status >= 500 ? 'atualização sem confirmação' : 'atualização recusada'}`);
+      } catch (error) {
+        failures.push(`${row.name} (ID ${row.eventId}) · ${error instanceof TypeError || error.name === 'TimeoutError' ? 'atualização sem confirmação' : error.message}`);
+      }
+      commentsCache.delete(row.eventId);
+    }
+
+    clearSelection();
+    bulkSaving = false;
+    bulkFields.disabled = bulkCancel.disabled = bulkClose.disabled = false;
+    bulkSave.setAttribute('aria-busy', 'false');
+    bulkSave.classList.remove('system-button-loading');
+    bulkDialog.close();
+    const result = $('incident-bulk-result');
+    result.textContent = `${updated} de ${bulkRows.length} incidentes processados com sucesso.`;
+    if (failures.length) {
+      result.textContent += ` Pendências: ${failures.join('. ')}. Consulte o histórico dos eventos sem confirmação antes de reenviar.`;
+    }
+    result.hidden = failures.length === 0;
+    if (failures.length) result.focus();
+    else window.notify?.('Atualização em massa concluída.');
+    filterVersion++;
+    if (busy) queuedFilters = true;
+    else await load();
+  });
   updateForm.addEventListener('submit', async event => {
     event.preventDefault(); updateSaveState();
     if (saving || uncertain || !canUpdate || !detailsLoaded || $('incident-update-save').disabled) return;
@@ -892,13 +1058,7 @@
     $('incident-dialog-cancel').disabled = true; $('incident-dialog-close').disabled = true;
     let confirmed = false;
     try {
-      const token = document.querySelector('meta[name="_csrf"]')?.content;
-      const header = document.querySelector('meta[name="_csrf_header"]')?.content;
-      if (!token || !header) throw new Error('Atualize a página para renovar a sessão do formulário.');
-      const response = await fetch(`/api/incidents/${encodeURIComponent(activeIncident.eventId)}/updates`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', [header]: token },
-        body: JSON.stringify({ message, severity, acknowledge, close }),
-      });
+      const response = await postIncidentUpdate(activeIncident.eventId, { message, severity, acknowledge, close });
       if (!response.ok) {
         uncertain = response.status >= 500;
         throw new Error(uncertain ? 'Não foi possível confirmar a atualização. Confira o histórico antes de tentar novamente.'
@@ -963,7 +1123,7 @@
       if (!response.ok) throw new Error('Zabbix indisponível');
       const data = await response.json();
       if (stopped || requestFilterVersion !== filterVersion) return;
-      busy = false; updateNameOptions(data); render(data); globalThis.TableState?.done('incident-rows'); loaded = true; $('incident-error').hidden = true;
+      busy = false; filtersPending = false; updateNameOptions(data); render(data); globalThis.TableState?.done('incident-rows'); loaded = true; $('incident-error').hidden = true;
     } catch {
       if (!stopped && requestFilterVersion === filterVersion) {
         globalThis.TableState?.error('incident-rows', null);
@@ -985,11 +1145,13 @@
   }
   function applyFilters() {
     clearTimeout(filterTimer);
-    filterHosts(); applied = filters(); saveFilters(); periods.forEach(period => { period.page = 1; });
+    filtersPending = true;
+    filterHosts(); applied = filters(); saveFilters(); page = 1; clearSelection();
     if (busy) queuedFilters = true;
     else { queuedFilters = false; load(); }
   }
   function scheduleFilters() {
+    filtersPending = true; clearSelection();
     filterVersion++;
     queuedFilters = false;
     clearTimeout(filterTimer);

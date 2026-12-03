@@ -1,22 +1,67 @@
 <!doctype html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
 <head>
-  <th:block th:replace="~{shell :: security}"></th:block><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Incidentes • TraceOne</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><th:block th:replace="~{design-system :: base}"></th:block><link rel="stylesheet" href="/availability.css?v=20261127-table-states"><th:block th:replace="~{design-system :: picker}"></th:block><link rel="stylesheet" href="/incidents.css?v=20261127-table-states"><link rel="stylesheet" href="/host-menu.css?v=20261117-host-actions"><script src="/host-menu.js?v=20261202-sidebar-icons" defer></script><script src="/shell.js?v=20261129-submenu" defer></script><script src="/multi-picker.js?v=20261112-name-filter" defer></script><script src="/incidents.js?v=20261127-sort" defer></script><th:block th:replace="~{design-system :: filters}"></th:block><th:block th:replace="~{design-system :: layout}"></th:block><th:block th:replace="~{design-system :: dialogStyles}"></th:block><th:block th:replace="~{design-system :: actions}"></th:block><th:block th:replace="~{host-dialog :: resources}"></th:block></head>
-<body class="availability-dashboard"><aside th:replace="~{shell :: sidebar('incidents')}"></aside><div class="app-workspace"><header th:replace="~{shell :: topbar}"></header><main class="page-content availability-page incidents-page" th:attr="data-time-zone=${timeZone},data-can-update=${isAdmin == true}">
+  <th:block th:replace="~{shell :: security}"></th:block><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Incidentes • TraceOne</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><th:block th:replace="~{design-system :: base}"></th:block><link rel="stylesheet" href="/availability.css?v=20261127-table-states"><th:block th:replace="~{design-system :: picker}"></th:block><link rel="stylesheet" href="/incidents.css?v=20261203-severity-padding"><link rel="stylesheet" href="/host-menu.css?v=20261117-host-actions"><script src="/host-menu.js?v=20261202-sidebar-icons" defer></script><script src="/shell.js?v=20261129-submenu" defer></script><script src="/multi-picker.js?v=20261112-name-filter" defer></script><script src="/incidents.js?v=20261203-bulk-dialog" defer></script><th:block th:replace="~{design-system :: filters}"></th:block><th:block th:replace="~{design-system :: layout}"></th:block><th:block th:replace="~{design-system :: dialogStyles}"></th:block><th:block th:replace="~{design-system :: actions}"></th:block><th:block th:replace="~{host-dialog :: resources}"></th:block></head>
+<body class="availability-dashboard"><aside th:replace="~{shell :: sidebar('incidents')}"></aside><div class="app-workspace"><header th:replace="~{shell :: topbar}"></header><main class="page-content availability-page incidents-page app-surface-adaptive" th:attr="data-time-zone=${timeZone},data-can-update=${isAdmin == true}">
 <div class="availability-heading"><div><p class="eyebrow">ZABBIX</p><h1>Incidentes</h1><p>Incidentes ativos dos hosts monitorados, do mais recente ao mais antigo.</p></div></div>
 <section class="card incidents-filters query-filter-bar" aria-label="Filtros de incidentes"><form class="query-filter-row" id="incident-filters" method="get" action="/incidentes">
 <div th:replace="~{multi-picker :: groups}"></div>
 <div class="incident-picker-field incident-host-field query-filter-field"><span id="incident-host-label"><span class="query-filter-label"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>Hosts</span></span><select name="hostId" id="incident-host" multiple hidden aria-hidden="true"><option th:each="host : ${hosts}" th:value="${host.id}" th:text="${host.name + ' · ' + host.ip}" th:attr="data-groups=${#strings.listJoin(host.groups.![id], ',')}"></option></select><details id="incident-host-picker" class="incident-picker"><summary aria-labelledby="incident-host-label incident-host-summary"><span id="incident-host-summary">Todos os hosts</span><svg th:replace="~{shell :: icon('chevron-down')}"></svg></summary><div class="incident-picker-panel"><label><span class="sr-only">Pesquisar host</span><input type="search" id="incident-host-search" placeholder="Pesquisar host ou IP" autocomplete="off"></label><div id="incident-host-options" class="incident-picker-options" role="group" aria-label="Hosts"></div><p id="incident-host-empty" hidden>Nenhum host encontrado.</p></div></details></div>
 <div class="incident-picker-field query-filter-field"><span id="incident-name-label" class="query-filter-label"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>Nome do incidente</span><select id="incident-name" multiple hidden aria-hidden="true"></select><details id="incident-name-picker" class="incident-picker"><summary aria-labelledby="incident-name-label incident-name-summary"><span id="incident-name-summary">Todos os incidentes</span><svg th:replace="~{shell :: icon('chevron-down')}"></svg></summary><div class="incident-picker-panel"><label><span class="sr-only">Pesquisar nome do incidente</span><input type="search" id="incident-name-search" placeholder="Pesquisar nome do incidente" autocomplete="off"></label><div id="incident-name-options" class="incident-picker-options" role="group" aria-label="Nomes dos incidentes"></div><p id="incident-name-empty" hidden>Nenhum incidente encontrado.</p></div></details></div>
 <div class="incident-severity-field query-filter-field"><span id="incident-severity-label"><span class="query-filter-label"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Severidade</span></span><details id="incident-severity-menu" class="incident-picker"><summary aria-labelledby="incident-severity-label incident-severity-summary"><span id="incident-severity-summary">Todas as severidades</span><svg th:replace="~{shell :: icon('chevron-down')}"></svg></summary><div class="incident-severity-options" role="group" aria-labelledby="incident-severity-label"><label th:each="label, state : ${severities}"><input type="checkbox" data-incident-severity th:value="${state.index}" checked><span th:text="${label}"></span></label></div></details></div>
+<div id="incident-view" class="system-button-group" role="group" aria-label="Modo de visualização" title="Alternar visualização entre agrupamento por período e lista">
+  <button id="incident-view-grouped" type="button" class="system-button system-button-icon-only" aria-label="Agrupar por período" aria-pressed="true"><svg th:replace="~{shell :: icon('layers')}"></svg></button>
+  <button id="incident-view-list" type="button" class="system-button system-button-icon-only" aria-label="Exibir em lista" aria-pressed="false"><svg th:replace="~{shell :: icon('list')}"></svg></button>
+</div>
 </form></section>
 <section class="card incidents-panel" id="incidents-panel" aria-busy="true">
 <div th:replace="~{design-system :: tableHeading('incidents-table-title', 'Incidentes ativos', 'alert', 'incident-rows')}"></div><p id="incident-updated" class="sr-only" role="status"></p>
 <div id="incident-warning" role="status" hidden></div><div id="incident-error" role="alert" hidden><span>Não foi possível atualizar os incidentes do Zabbix</span> <button id="incident-retry" type="button" class="system-button"><svg class="system-button-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="/icons.svg#refresh"></use></svg>Tentar novamente</button></div>
-<div th:replace="~{design-system :: dataTableRegion('Lista de incidentes', ~{incidents :: incidentSections}, 'hosts-table incidents-table', '', null, false)}"><th:block th:fragment="incidentSections"><colgroup><col style="width:14%"><col style="width:12%"><col style="width:21%"><col style="width:10%"><col style="width:23%"><col style="width:9%"><col style="width:5%"><col style="width:6%"></colgroup><thead><tr><th scope="col">Data</th><th scope="col">Severidade</th><th scope="col">Host</th><th scope="col">IP</th><th scope="col">Incidente</th><th scope="col">Duração</th><th scope="col" title="Reconhecimento do incidente no Zabbix">Rec.</th><th scope="col" title="Mensagens do incidente">OBS.</th></tr></thead><tbody id="incident-rows"></tbody></th:block></div>
-<p id="incident-range" class="note" role="status"></p>
+<div th:replace="~{design-system :: dataTableRegion('Lista de incidentes', ~{incidents :: incidentSections}, 'hosts-table incidents-table', '', null, false)}"><th:block th:fragment="incidentSections"><colgroup><col style="width:42px"><col style="width:16%"><col style="width:11%"><col style="width:21%"><col style="width:11%"><col><col style="width:10%"><col style="width:6%"><col style="width:6%"></colgroup><thead><tr><th scope="col" data-sort-disabled><input id="incident-select-all" type="checkbox" aria-label="Selecionar todos os incidentes desta página" disabled></th><th scope="col">Data</th><th scope="col">Severidade</th><th scope="col">Host</th><th scope="col">IP</th><th scope="col">Incidente</th><th scope="col">Duração</th><th scope="col" title="Reconhecimento do incidente no Zabbix">Rec.</th><th scope="col" title="Mensagens do incidente">OBS.</th></tr></thead><tbody id="incident-rows"></tbody></th:block></div>
+<div class="incident-table-footer">
+  <button id="incident-bulk-open" type="button" class="system-button" disabled><svg th:replace="~{shell :: icon('refresh')}"></svg>Atualização em massa</button>
+  <div class="incident-footer-pages">
+    <p id="incident-range" class="note" role="status"></p>
+    <nav th:replace="~{design-system :: tablePagination('Paginação de incidentes', 'incident-pagination', 'incidentes', 'incident-rows', null)}"></nav>
+  </div>
+</div>
+<p id="incident-bulk-result" role="status" tabindex="-1" hidden></p>
 </section><noscript>Ative o JavaScript para consultar os incidentes.</noscript>
 </main></div>
+<dialog th:replace="~{design-system :: modalDialog('incident-bulk-dialog', 'incident-bulk-title', 'incident-bulk-count', ~{incidents :: bulkContent}, 'app-modal-adaptive app-modal-content-height')}">
+<th:block th:fragment="bulkContent">
+  <form id="incident-bulk-form" class="connection-form form-dialog-frame">
+    <header th:replace="~{design-system :: modalHeader('incident-bulk-title', 'Atualização em massa', null, null, 'refresh', 'incident-bulk-close', 'Fechar modal')}"></header>
+    <div class="form-dialog-content">
+      <p id="incident-bulk-count"></p>
+      <fieldset id="incident-bulk-fields" class="incident-bulk-fields">
+        <legend class="sr-only">Alterações dos incidentes selecionados</legend>
+        <label for="incident-bulk-message">Mensagem</label>
+        <textarea id="incident-bulk-message" maxlength="1800" rows="4"></textarea>
+        <label for="incident-bulk-change-severity">Mudar severidade</label>
+        <div class="incident-bulk-severity-row">
+          <input id="incident-bulk-change-severity" type="checkbox">
+          <div class="query-filter-segmented query-filter-segmented-options incident-bulk-severities" role="radiogroup" aria-label="Severidade">
+            <label th:each="label, state : ${severities}" th:attr="data-severity=${state.index}">
+              <input type="radio" name="incident-bulk-severity" th:id="|incident-bulk-severity-${state.index}|" th:value="${state.index}" disabled>
+              <span th:text="${label}"></span>
+            </label>
+          </div>
+        </div>
+        <label for="incident-bulk-ack">Reconhecer</label>
+        <input id="incident-bulk-ack" type="checkbox">
+        <label for="incident-bulk-unack">Desconhecer</label>
+        <input id="incident-bulk-unack" type="checkbox">
+      </fieldset>
+      <p id="incident-bulk-progress" role="status"></p>
+    </div>
+    <footer class="form-dialog-footer settings-actions">
+      <button id="incident-bulk-cancel" type="button" class="system-button">Cancelar</button>
+      <button id="incident-bulk-save" type="submit" class="system-button system-button-primary" disabled>Atualizar</button>
+    </footer>
+  </form>
+</th:block>
+</dialog>
 <dialog th:replace="~{design-system :: applicationDialog('incident-dialog', 'incident-dialog-title', null, ~{incidents :: incident-dialog-content})}"><th:block th:fragment="incident-dialog-content">
   <form id="incident-update-form" class="connection-form form-dialog-frame incident-dialog-frame">
     <header th:replace="~{design-system :: modalHeader('incident-dialog-title', 'Atualizar incidente', 'incident-dialog-subtitle', 'Revise os dados, o histórico e as ações disponíveis para este evento.', 'alert', 'incident-dialog-close', 'Fechar modal')}"></header>
@@ -56,7 +101,5 @@
     <table th:replace="~{design-system :: dataTableContent('', ~{incidents :: commentSections})}"><th:block th:fragment="commentSections"><thead><tr><th scope="col">Data</th><th scope="col">Usuário</th><th scope="col">Mensagem</th></tr></thead><tbody id="incident-comments-rows"></tbody></th:block></table>
   </div><nav th:replace="~{design-system :: tablePagination('Paginação dos comentários', 'incident-comments-pagination', 'registros', 'incident-comments-rows', 10)}"></nav>
 </section></div>
-<th:block th:replace="~{host-dialog :: dialogs}"></th:block><template id="incident-pagination-template">
-  <nav th:replace="~{design-system :: tablePagination(null, null, 'incidentes', 'incident-rows', null)}"></nav>
-</template>
+<th:block th:replace="~{host-dialog :: dialogs}"></th:block>
 </body></html>

@@ -15,6 +15,7 @@ dialog.form-dialog.app-modal {
   border-radius:12px;
   box-shadow:0 18px 48px rgb(0 0 0 / 35%);
 }
+dialog.form-dialog.app-modal.app-modal-content-height { height:auto; }
 dialog.form-dialog.app-modal::backdrop { background:rgb(3 12 20 / 68%); }
 dialog.form-dialog.app-modal[open] { display:flex; }
 .form-dialog .connection-form { gap:16px; }

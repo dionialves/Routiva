@@ -112,7 +112,14 @@ public class IncidentsController {
         }
     }
 
-    public record UpdateRequest(String message, boolean acknowledge, boolean close, Integer severity) {}
+    public record UpdateRequest(String message, boolean acknowledge, boolean close, Integer severity, boolean allowNoop, boolean unacknowledge) {
+        public UpdateRequest(String message, boolean acknowledge, boolean close, Integer severity, boolean allowNoop) {
+            this(message, acknowledge, close, severity, allowNoop, false);
+        }
+        public UpdateRequest(String message, boolean acknowledge, boolean close, Integer severity) {
+            this(message, acknowledge, close, severity, false);
+        }
+    }
 
     @GetMapping("/api/incidents/{eventId}")
     @ResponseBody
@@ -149,21 +156,30 @@ public class IncidentsController {
         String message = body.message() == null ? "" : body.message().strip();
         if (message.length() > 1800 || body.severity() != null && (body.severity() < 0 || body.severity() > 5))
             throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST, "Mensagem ou severidade inválida.");
+        if (body.acknowledge() && body.unacknowledge())
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST, "Escolha apenas uma ação de reconhecimento.");
         var current = details(eventId);
         if (current.closed() || current.closing())
             throw new org.springframework.web.server.ResponseStatusException(HttpStatus.CONFLICT, "Incidente encerrado ou com fechamento solicitado.");
-        if ((body.close() || body.severity() != null) && !current.writable() || body.close() && !current.manualClose())
+        boolean changesSeverity = body.severity() != null && body.severity() != current.severity();
+        boolean requiresWrite = body.close() || changesSeverity || !body.allowNoop() && body.severity() != null;
+        if (requiresWrite && !current.writable() || body.close() && !current.manualClose())
             throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN, "Operação não permitida para este incidente.");
         int action = (body.close() ? 1 : 0) | (body.acknowledge() && !current.acknowledged() ? 2 : 0)
-            | (body.severity() != null && body.severity() != current.severity() ? 8 : 0);
+            | (changesSeverity ? 8 : 0) | (body.unacknowledge() && current.acknowledged() ? 16 : 0);
+        if (action == 0 && message.isEmpty() && body.allowNoop() && (body.acknowledge() || body.unacknowledge() || body.severity() != null))
+            return Map.of("message", "O incidente já está no estado solicitado.");
         if (action == 0 && message.isEmpty())
             throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe uma mensagem ou selecione uma alteração.");
-        // Preserve the local actor in the Zabbix history even when the integration account is shared.
+        // Bulk updates without a message send only the chosen actions.
+        boolean addMessage = !message.isEmpty() || !body.allowNoop();
+        // Attribute recorded messages to the local actor even when the integration account is shared.
         String actor = authentication.getPrincipal() instanceof br.com.scriptping.security.UserPrincipal user
             ? user.username() : authentication.getName();
         if (actor.length() > 200) actor = actor.substring(0, 200);
         try {
-            zabbix.updateIncident(eventId, action | 4, actor + ": " + (message.isEmpty() ? "Atualização do incidente." : message), (action & 8) != 0 ? body.severity() : null);
+            String comment = addMessage ? actor + ": " + (message.isEmpty() ? "Atualização do incidente." : message) : null;
+            zabbix.updateIncident(eventId, action | (addMessage ? 4 : 0), comment, changesSeverity ? body.severity() : null);
         } catch (Exception ex) {
             throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_GATEWAY,
                 "Não foi possível confirmar a atualização. Consulte o histórico antes de tentar novamente; verifique também as permissões no Zabbix.");

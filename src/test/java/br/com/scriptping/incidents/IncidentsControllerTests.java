@@ -74,6 +74,28 @@ class IncidentsControllerTests {
         verify(client, never()).updateIncident(anyString(), anyInt(), anyString(), any());
     }
 
+    @Test void bulkUpdateAcceptsAnAlreadyMatchingSeverityWithoutWritingToZabbix() {
+        incident(false, false, false);
+        controller.update("99", new IncidentsController.UpdateRequest("", false, false, 3, true), admin);
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () ->
+            controller.update("99", new IncidentsController.UpdateRequest("", false, false, 4, true), admin));
+        verify(client, never()).updateIncident(anyString(), anyInt(), anyString(), any());
+    }
+
+    @Test void bulkUpdateRemovesAcknowledgementAndChangesSeverityWithoutAddingAMessage() {
+        when(inventory.hosts()).thenReturn(List.of(a));
+        when(client.incidentDetails("99", List.of("1"))).thenReturn(new ZabbixClient.IncidentDetails(
+            "99", "Link", 3, true, false, false, true, true, List.of()));
+        controller.update("99", new IncidentsController.UpdateRequest("", false, false, 4, true, true), admin);
+        verify(client).updateIncident("99", 24, null, 4);
+    }
+
+    @Test void rejectsOppositeAcknowledgementActions() {
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () ->
+            controller.update("99", new IncidentsController.UpdateRequest("", true, false, null, true, true), admin));
+        verifyNoInteractions(client);
+    }
+
     @Test void rejectsEmptyUpdateAndUnauthorizedUsers() {
         incident(true, true, false);
         assertThrows(org.springframework.web.server.ResponseStatusException.class, () ->
@@ -124,6 +146,9 @@ class IncidentsControllerTests {
         assertTrue(html.contains("Rec.</th>"));
         assertTrue(html.contains("Router A"));
         assertTrue(html.contains("incident-group-search"));
+        assertTrue(html.contains("id=\"incident-select-all\""));
+        assertTrue(html.contains("id=\"incident-bulk-dialog\""));
+        assertTrue(html.contains("id=\"incident-pagination\""));
     }
 
     @Test void filtersBeforeQueryAndDoesNotBroadenUnknownSelections() {
