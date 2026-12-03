@@ -865,10 +865,11 @@
       severity: severityIndex < 0 ? null : severityIndex,
       acknowledge: bulkAcknowledge.checked,
       unacknowledge: bulkUnacknowledge.checked,
+      close: $('incident-bulk-finalize').checked,
     };
   }
-  function hasChanges({ message, severity, acknowledge, unacknowledge }) {
-    return !!(message || severity !== null || acknowledge || unacknowledge);
+  function hasChanges({ message, severity, acknowledge, unacknowledge, close }) {
+    return !!(message || severity !== null || acknowledge || unacknowledge || close);
   }
   function updateBulkSave() {
     updateMessageCount($('incident-bulk-message'));
@@ -908,7 +909,11 @@
     event.preventDefault();
     const changes = bulkChanges();
     if (!canUpdate || bulkSaving || !bulkRows.length || !hasChanges(changes)) return;
-    if (!window.confirm(`Confirma atualizar ${bulkRows.length} incidentes?`)) return;
+    const selected = bulkRows.length === 1 ? '1 incidente selecionado' : `${bulkRows.length} incidentes selecionados`;
+    const confirmation = changes.close
+      ? `Confirma solicitar ao Zabbix o fechamento de ${selected}?`
+      : `Confirma atualizar ${selected}?`;
+    if (!window.confirm(confirmation)) return;
 
     bulkSaving = true;
     bulkFields.disabled = bulkCancel.disabled = bulkClose.disabled = true;

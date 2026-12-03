@@ -380,6 +380,32 @@ test('confirms a bulk update, reports uncertain events and refreshes once', asyn
   assert.equal(ui.requests.length, 2);
 });
 
+test('bulk dialog can request closing selected incidents without a message', async () => {
+  const updates = [];
+  const ui = await surface(() => snapshotResponse([row, { ...row, eventId: '2' }]), {
+    admin: true,
+    confirm: message => {
+      assert.match(message, /fechamento de 2 incidentes selecionados/);
+      return true;
+    },
+    api: async (url, request) => {
+      updates.push(JSON.parse(request.body));
+      return { ok: true };
+    },
+  });
+  const all = ui.elements['incident-select-all'];
+  all.checked = true;
+  all.emit('change');
+  ui.elements['incident-bulk-open'].emit('click');
+  assert.equal(ui.elements['incident-bulk-save'].disabled, true);
+  ui.elements['incident-bulk-finalize'].checked = true;
+  ui.elements['incident-bulk-form'].emit('change');
+  assert.equal(ui.elements['incident-bulk-save'].disabled, false);
+  await ui.elements['incident-bulk-form'].listeners.submit({ preventDefault() {} });
+  assert.equal(updates.length, 2);
+  assert.ok(updates.every(update => update.close && update.message === ''));
+});
+
 test('bulk dialog gates severity changes and sends only the selected acknowledgement action', async () => {
   const updates = [];
   const ui = await surface(() => snapshotResponse([row]), {
