@@ -470,116 +470,33 @@
   function canCloseIncident(incident = activeIncident) {
     return Boolean(incident?.writable && incident?.manualClose && !incident?.closed && !incident?.closing);
   }
+  const updateSeverityOptions = severityLabels.map((_, index) => $(`incident-update-severity-${index}`));
   function changedSeverity() {
-    const value = Number($('incident-new-severity').value);
-    return activeIncident?.writable && Number.isInteger(value) && value >= 0 && value <= 5
-      && value !== activeIncident.severity ? value : null;
+    const level = updateSeverityOptions.findIndex(option => option.checked);
+    return activeIncident?.writable && level >= 0 && level !== activeIncident.severity ? level : null;
   }
-  const severityTrigger = $('incident-severity-trigger');
-  const severityMenu = $('incident-severity-listbox');
-  const severitySelect = $('incident-new-severity');
-  let focusedSeverity = 0;
-  const severityChoices = severityLabels.map((label, level) => {
-    const option = document.createElement('button'); option.type = 'button';
-    option.id = `incident-severity-option-${level}`;
-    option.className = 'incident-severity-choice'; option.tabIndex = -1;
-    option.setAttribute('role', 'option');
-    option.style.setProperty('--incident-level', severityColors[level]);
-    const dot = document.createElement('span'); dot.className = 'incident-severity-choice-dot';
-    dot.setAttribute('aria-hidden', 'true');
-    const text = document.createElement('span'); text.textContent = label;
-    option.append(dot, text);
-    option.addEventListener('click', () => chooseSeverity(level));
-    severityMenu.append(option); return option;
-  });
-  severitySelect.hidden = true;
-  severitySelect.setAttribute('aria-hidden', 'true'); severitySelect.tabIndex = -1;
-  severityTrigger.hidden = false;
-  function closeSeverityMenu(focus = false) {
-    severityMenu.hidePopover?.(); severityMenu.hidden = true;
-    severityTrigger.setAttribute('aria-expanded', 'false');
-    if (focus && !severityTrigger.disabled) severityTrigger.focus();
+  function setUpdateSeverity(level) {
+    updateSeverityOptions.forEach((option, index) => { option.checked = index === level; });
   }
-  function syncSeverityPicker() {
-    const level = Number(severitySelect.value);
-    $('incident-severity-value').textContent = severityLabels[level] || '—';
-    severityTrigger.disabled = severitySelect.disabled || $('incident-update-fields').disabled
-      || !detailsLoaded || saving;
-    severityChoices.forEach((option, index) => {
-      option.setAttribute('aria-selected', String(index === level));
-    });
-    if (severityTrigger.disabled) closeSeverityMenu();
-  }
-  function openSeverityMenu() {
-    if (severityTrigger.disabled) return;
-    focusedSeverity = Math.max(0, Math.min(5, Number(severitySelect.value) || 0));
-    severityMenu.hidden = false; severityMenu.showPopover?.();
-    severityTrigger.setAttribute('aria-expanded', 'true');
-    const anchor = severityTrigger.getBoundingClientRect();
-    severityMenu.style.width = anchor.width + 'px';
-    const menu = severityMenu.getBoundingClientRect();
-    severityMenu.style.left = Math.max(8, Math.min(anchor.left, document.documentElement.clientWidth - anchor.width - 8)) + 'px';
-    severityMenu.style.top = Math.max(8, anchor.bottom + menu.height + 6 <= window.innerHeight - 8
-      ? anchor.bottom + 6 : anchor.top - menu.height - 6) + 'px';
-    severityChoices[focusedSeverity].focus();
-  }
-  function chooseSeverity(level) {
-    if (severityTrigger.disabled) return;
-    severitySelect.value = String(level);
-    // Keep the original select and its change handler as the form's source of truth.
-    severitySelect.dispatchEvent(new Event('change', { bubbles: true }));
-    closeSeverityMenu(true);
-  }
-  severityTrigger.addEventListener('click', () => {
-    if (severityMenu.hidden) openSeverityMenu(); else closeSeverityMenu(true);
-  });
-  severityTrigger.addEventListener('keydown', event => {
-    if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
-      event.preventDefault(); openSeverityMenu();
-      if (event.key === 'Home' || event.key === 'End') {
-        focusedSeverity = event.key === 'Home' ? 0 : 5; severityChoices[focusedSeverity].focus();
-      }
-    }
-  });
-  severityMenu.addEventListener('keydown', event => {
-    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeSeverityMenu(true); return; }
-    if (event.key === 'Tab') { closeSeverityMenu(true); return; }
-    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); chooseSeverity(focusedSeverity); return; }
-    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    focusedSeverity = event.key === 'Home' ? 0 : event.key === 'End' ? 5
-      : (focusedSeverity + (event.key === 'ArrowDown' ? 1 : 5)) % 6;
-    severityChoices[focusedSeverity].focus();
-  });
-  document.addEventListener('pointerdown', event => {
-    if (!severityMenu.hidden && !severityMenu.contains(event.target) && !severityTrigger.contains(event.target)) closeSeverityMenu();
-  });
-  window.addEventListener('resize', () => closeSeverityMenu());
-  document.addEventListener('scroll', event => {
-    if (!severityMenu.hidden && !severityMenu.contains(event.target)) closeSeverityMenu();
-  }, true);
   function updateSaveState() {
-    syncSeverityPicker();
     const message = $('incident-message');
     const limit = message.maxLength > 0 ? message.maxLength : 1800;
     $('incident-message-count').textContent = `${message.value.length.toLocaleString('pt-BR')} / ${limit.toLocaleString('pt-BR')}`;
-    $('incident-severity-dot').style.setProperty('--incident-level', severityColors[Number($('incident-new-severity').value)] || severityColors[0]);
     const valid = message.value.trim().length > 0 || changedSeverity() !== null
-      || ($('incident-recognize').checked && !activeIncident?.acknowledged)
+      || $('incident-recognize').checked
       || ($('incident-close').checked && canCloseIncident());
     $('incident-update-save').disabled = !detailsLoaded || !canUpdate || saving || uncertain
       || activeIncident?.closed || activeIncident?.closing || !valid || message.value.length > limit;
   }
-  const modalTabs = ['summary', 'trigger', 'update'];
+  const modalTabs = ['summary', 'trigger', 'messages', 'update'];
   let occurrenceRows = null, occurrencePage = 1, occurrenceVersion = 0, occurrenceLoading = false;
   function selectModalTab(key, focus = false) {
-    closeSeverityMenu();
     hideComments();
     dialog.dataset.activeTab = key;
+    $('incident-modal-scroll').scrollTop = 0;
     if (key === 'trigger') {
       $('incident-trigger-scroll').scrollTop = 0;
       $('incident-trigger-scroll').scrollLeft = 0;
-      $('incident-modal-scroll').scrollTop = 0;
     }
     for (const tab of modalTabs) {
       const selected = key === tab;
@@ -597,10 +514,10 @@
     $('incident-tab-' + key).addEventListener('click', () => selectModalTab(key));
     $('incident-tab-' + key).addEventListener('keydown', event => {
       let next;
-      if (event.key === 'ArrowRight') next = (index + 1) % 3;
-      if (event.key === 'ArrowLeft') next = (index + 2) % 3;
+      if (event.key === 'ArrowRight') next = (index + 1) % modalTabs.length;
+      if (event.key === 'ArrowLeft') next = (index + modalTabs.length - 1) % modalTabs.length;
       if (event.key === 'Home') next = 0;
-      if (event.key === 'End') next = 2;
+      if (event.key === 'End') next = modalTabs.length - 1;
       if (next !== undefined) { event.preventDefault(); selectModalTab(modalTabs[next], true); }
     });
   }
@@ -622,15 +539,15 @@
   }
   function renderSummary(data) {
     const hosts = (data.hosts || []).map(host => host.name).join(', ') || '—';
-    $('incident-dialog-host').replaceChildren(icon('server'), document.createTextNode(hosts));
+    $('incident-dialog-host').textContent = hosts;
     $('incident-dialog-severity').textContent = severityLabels[data.severity] || '—';
-    $('incident-dialog-severity').style.color = severityColors[data.severity] || '';
+    $('incident-dialog-severity').style.setProperty('--incident-severity-color', severityColors[data.severity] || '');
     function properties(id, entries) {
       const dl = $(id); dl.replaceChildren();
       for (const [label, value] of entries) {
         const dt = document.createElement('dt'); dt.textContent = label;
         const dd = document.createElement('dd'); dd.textContent = value || '—';
-        if (label === 'Severidade') dd.style.color = severityColors[data.severity] || '';
+        if (label === 'Severidade') dd.style.setProperty('--incident-severity-color', severityColors[data.severity] || '');
         dl.append(dt, dd);
       }
     }
@@ -642,31 +559,8 @@
     ]);
     const reading = data.latestReading;
     $('incident-latest-value').textContent = formatItemReading(reading);
-    properties('incident-operational-properties', [
-      ['Última coleta', formatDate(reading?.collectedAt)], ['Expressão da trigger', data.expression], ['Origem', 'Zabbix'],
-    ]);
-    if (data.expression) {
-      const dd = $('incident-operational-properties').children[3];
-      dd.className = 'incident-expression'; dd.replaceChildren();
-      const code = document.createElement('code');
-      // Break at expression delimiters without changing the value copied to the clipboard.
-      for (const part of data.expression.split(/(?<=[/,()[\]<>])/)) {
-        code.append(document.createTextNode(part), document.createElement('wbr'));
-      }
-      const copy = document.createElement('button'); copy.type = 'button';
-      copy.className = 'incident-expression-copy'; copy.title = 'Copiar expressão';
-      copy.setAttribute('aria-label', 'Copiar expressão da trigger'); copy.append(icon('copy'));
-      const status = document.createElement('span'); status.className = 'incident-copy-status';
-      status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
-      copy.addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText(data.expression);
-          status.textContent = 'Copiado';
-        } catch { status.textContent = 'Não foi possível copiar'; }
-        setTimeout(() => { status.textContent = ''; }, 2500);
-      });
-      dd.append(code, copy, status);
-    }
+    $('incident-latest-collection').textContent = formatDate(reading?.collectedAt);
+    $('incident-trigger-expression').textContent = data.expression || '—';
     if (data.tags?.length) {
       const dt = document.createElement('dt'); dt.textContent = 'Tags';
       const tags = document.createElement('dd'); tags.className = 'incident-event-tags';
@@ -800,8 +694,6 @@
       detailsRow.id = expandedId; detailsRow.className = 'incident-history-details-row'; detailsRow.hidden = true;
       const detailsCell = document.createElement('td'); detailsCell.colSpan = 4;
       const details = document.createElement('div'); details.className = 'incident-history-details';
-      const info = document.createElement('span'); info.className = 'incident-history-details-icon';
-      info.append(icon('info')); details.append(info);
       const content = document.createElement('div'); content.className = 'incident-history-expanded-content';
       const dateLine = document.createElement('div'); dateLine.className = 'incident-history-detail-line';
       const dateTitle = document.createElement('strong'); dateTitle.textContent = 'Data: ';
@@ -841,12 +733,12 @@
     }
     globalThis.TableState?.done('incident-history');
   }
-  async function readDetails(focusHistory = false) {
-    closeSeverityMenu();
+  async function readDetails() {
     $('incident-history-scroll').hidden = false;
     globalThis.TableState?.loading('incident-history');
     const version = ++detailsVersion;
     const previousSeverity = hasIncidentDetails ? changedSeverity() : null;
+    const previouslyAcknowledged = activeIncident.acknowledged;
     detailsLoaded = false;
     $('incident-update-fields').disabled = true; $('incident-update-save').disabled = true;
     $('incident-details-retry').hidden = true; $('incident-dialog-state').textContent = 'Consultando Zabbix…';
@@ -860,17 +752,14 @@
       const status = data.closed ? 'Incidente encerrado' : data.closing ? 'Fechamento solicitado' : 'Incidente ativo';
       $('incident-status-badge').textContent = status;
       $('incident-status-badge').dataset.state = data.closed ? 'closed' : data.closing ? 'closing' : 'active';
-      $('incident-dialog-id').textContent = `ID: ${data.eventId}`;
-      $('incident-dialog-description').textContent = `${status} · ${data.closed || data.closing ? 'Consulte o histórico de atualizações.' : 'Atualize o registro, severidade ou finalize o incidente.'}`;
       $('incident-dialog-state').textContent = !canUpdate ? 'Somente administradores podem atualizar incidentes.' : '';
       renderIncidentHistory(data); renderSummary(data);
       if (!$('incident-panel-trigger').hidden) loadOccurrences();
       $('incident-update-fields').disabled = !canUpdate || data.closed || data.closing;
-      $('incident-new-severity').value = String(previousSeverity ?? data.severity);
-      $('incident-new-severity').disabled = !data.writable;
-      $('incident-recognize').disabled = data.acknowledged;
-      if (data.acknowledged) $('incident-recognize').checked = true;
-      $('incident-recognize-label').textContent = data.acknowledged ? 'Incidente já reconhecido' : 'Reconhecer incidente';
+      setUpdateSeverity(previousSeverity ?? data.severity);
+      updateSeverityOptions.forEach(option => { option.disabled = !data.writable; });
+      if (previouslyAcknowledged !== data.acknowledged) $('incident-recognize').checked = false;
+      $('incident-recognize-label').textContent = data.acknowledged ? 'Desconhecer incidente' : 'Reconhecer incidente';
       const closeAllowed = canCloseIncident(data);
       $('incident-close').disabled = !closeAllowed;
       if (!closeAllowed) $('incident-close').checked = false;
@@ -879,18 +768,20 @@
           : !data.manualClose ? 'O Zabbix não permite o fechamento manual deste incidente.'
             : !data.writable ? 'A conta da integração não possui permissão de escrita para finalizar este incidente.' : '';
       $('incident-close-help').textContent = closeReason;
-      $('incident-close').title = closeReason;
+      const closeOption = $('incident-close-option');
+      closeOption.tabIndex = closeReason ? 0 : -1;
+      if (closeReason) closeOption.setAttribute('aria-describedby', 'incident-close-help');
+      else closeOption.removeAttribute('aria-describedby');
 
       if (uncertain) $('incident-dialog-state').textContent = 'Confira o histórico. Feche e reabra o modal antes de uma nova tentativa.';
       updateSaveState();
-      if (focusHistory) { selectModalTab('update'); $('incident-history').closest('.table-scroll').focus(); }
     } catch (error) {
       if (version !== detailsVersion || !dialog.open) return;
       globalThis.TableState?.error('incident-history', error.message);
       $('incident-dialog-state').textContent = error.message; $('incident-details-retry').hidden = false;
     }
   }
-  function openIncident(row, trigger, focusHistory = false) {
+  function openIncident(row, trigger) {
     hideComments();
     returnFocus = trigger; activeIncident = row; uncertain = false; detailsLoaded = false; hasIncidentDetails = false;
     occurrenceVersion++; occurrenceRows = null; occurrenceLoading = false; occurrencePage = 1;
@@ -898,18 +789,20 @@
     globalThis.TableState?.loading('incident-trigger-rows');
     $('incident-trigger-retry').hidden = true;
     $('incident-panel-trigger').setAttribute('aria-busy', 'false');
-    selectModalTab(focusHistory ? 'update' : 'summary');
+    selectModalTab('summary');
     renderSummary(row);
     updateForm.reset(); $('incident-update-error').textContent = '';
+    $('incident-close-help').textContent = '';
+    $('incident-close-option').tabIndex = -1;
+    $('incident-close-option').removeAttribute('aria-describedby');
     $('incident-history').replaceChildren();
     $('incident-history-scroll').hidden = true;
-    $('incident-dialog-name').textContent = row.name; $('incident-dialog-id').textContent = `ID: ${row.eventId}`;
+    $('incident-dialog-name').textContent = row.name;
     $('incident-status-badge').textContent = 'Consultando…'; $('incident-status-badge').dataset.state = 'loading';
-    $('incident-dialog-description').textContent = 'Consultando os dados do incidente…';
-    updateSaveState(); dialog.showModal(); readDetails(focusHistory);
+    updateSaveState(); dialog.showModal(); readDetails();
   }
   $('incident-message').addEventListener('input', updateSaveState);
-  $('incident-new-severity').addEventListener('change', updateSaveState);
+  updateSeverityOptions.forEach(option => option.addEventListener('change', updateSaveState));
   $('incident-recognize').addEventListener('change', updateSaveState);
   $('incident-close').addEventListener('change', updateSaveState);
   $('incident-details-retry').addEventListener('click', () => readDetails());
@@ -917,7 +810,7 @@
     if (saving) return false;
     updateSaveState();
     const dirty = $('incident-message').value.trim() || changedSeverity() !== null
-      || ($('incident-recognize').checked && !activeIncident?.acknowledged)
+      || $('incident-recognize').checked
       || ($('incident-close').checked && canCloseIncident());
     return !dirty || window.confirm('Descartar alterações não salvas?');
   }
@@ -926,7 +819,6 @@
   }
   dialog.addEventListener('cancel', event => { if (!allowDismiss()) event.preventDefault(); });
   dialog.addEventListener('close', () => {
-    closeSeverityMenu();
     hideComments();
     detailsVersion++; occurrenceVersion++; occurrenceLoading = false; detailsLoaded = false;
     if (returnFocus?.isConnected) returnFocus.focus();
@@ -1049,7 +941,9 @@
     if (saving || uncertain || !canUpdate || !detailsLoaded || $('incident-update-save').disabled) return;
     const message = $('incident-message').value.trim();
     const severity = changedSeverity();
-    const acknowledge = $('incident-recognize').checked && !activeIncident.acknowledged;
+    const changeAcknowledgement = $('incident-recognize').checked;
+    const acknowledge = changeAcknowledgement && !activeIncident.acknowledged;
+    const unacknowledge = changeAcknowledgement && activeIncident.acknowledged;
     const close = $('incident-close').checked && canCloseIncident();
     saving = true; $('incident-update-error').textContent = '';
     $('incident-update-fields').disabled = true; updateSaveState();
@@ -1058,7 +952,7 @@
     $('incident-dialog-cancel').disabled = true; $('incident-dialog-close').disabled = true;
     let confirmed = false;
     try {
-      const response = await postIncidentUpdate(activeIncident.eventId, { message, severity, acknowledge, close });
+      const response = await postIncidentUpdate(activeIncident.eventId, { message, severity, acknowledge, unacknowledge, close });
       if (!response.ok) {
         uncertain = response.status >= 500;
         throw new Error(uncertain ? 'Não foi possível confirmar a atualização. Confira o histórico antes de tentar novamente.'
@@ -1067,7 +961,7 @@
       }
       confirmed = true;
       $('incident-message').value = ''; $('incident-recognize').checked = false; $('incident-close').checked = false;
-      $('incident-new-severity').value = String(activeIncident.severity);
+      setUpdateSeverity(activeIncident.severity);
       window.notify?.(close ? 'Fechamento solicitado ao Zabbix.' : 'Incidente atualizado.');
     } catch (error) {
       // A transport error may happen after the server applied the update.

@@ -495,7 +495,7 @@ test('modal disables manual close and severity without Zabbix write permissions'
   });
   ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click'); await tick();
   assert.equal(ui.elements['incident-close'].disabled, true);
-  assert.equal(ui.elements['incident-new-severity'].disabled, true);
+  assert.equal(ui.elements['incident-update-severity-4'].disabled, true);
   assert.equal(ui.elements['incident-update-save'].disabled, true);
 });
 
@@ -541,9 +541,9 @@ test('only changed severity is sent and confirmed update refreshes the open moda
   } });
   ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click'); await tick();
   assert.equal(ui.elements['incident-update-save'].disabled, true);
-  ui.elements['incident-new-severity'].value = '2'; ui.elements['incident-new-severity'].emit('change');
+  ui.elements['incident-update-severity-4'].checked = false; ui.elements['incident-update-severity-2'].checked = true; ui.elements['incident-update-severity-2'].emit('change');
   assert.equal(ui.elements['incident-update-save'].disabled, false);
-  ui.elements['incident-new-severity'].value = '4'; ui.elements['incident-new-severity'].emit('change');
+  ui.elements['incident-update-severity-2'].checked = false; ui.elements['incident-update-severity-4'].checked = true; ui.elements['incident-update-severity-4'].emit('change');
   assert.equal(ui.elements['incident-update-save'].disabled, true);
   ui.elements['incident-message'].value = 'Observação'; ui.elements['incident-message'].emit('input');
   assert.equal(ui.elements['incident-message-count'].textContent, '10 / 1.800');
@@ -570,7 +570,7 @@ test('history disclosure expands action details and a long message in place', as
   assert.equal(disclosure.attributes['aria-expanded'], 'true');
   assert.equal(rows[1].hidden, false);
   const details = rows[1].children[0].children[0];
-  const detailLines = details.children[1].children;
+  const detailLines = details.children[0].children;
   assert.equal(detailLines[0].children[0].textContent, 'Data: ');
   assert.equal(detailLines[0].children[1].textContent, `${new Intl.DateTimeFormat('pt-BR', {
     timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric',
@@ -598,7 +598,9 @@ test('Zabbix manual close restriction disables closing while keeping comments av
   assert.equal(ui.elements['incident-close'].disabled, true);
   assert.equal(ui.elements['incident-close'].checked, false);
   assert.match(ui.elements['incident-close-help'].textContent, /não permite o fechamento manual/);
-  assert.equal(ui.elements['incident-new-severity'].disabled, false);
+  assert.equal(ui.elements['incident-close-option'].tabIndex, 0);
+  assert.equal(ui.elements['incident-close-option'].attributes['aria-describedby'], 'incident-close-help');
+  assert.equal(ui.elements['incident-update-severity-4'].disabled, false);
   assert.equal(ui.elements['incident-update-fields'].disabled, false);
   ui.elements['incident-message'].value = 'Investigando';
   ui.elements['incident-close'].checked = true;
@@ -688,7 +690,7 @@ test('modal preserves pending changes across tabs and paginates cached trigger e
   assert.equal(occurrenceRequests, 0);
   ui.elements['incident-tab-update'].emit('click');
   ui.elements['incident-message'].value = 'Análise em andamento'; ui.elements['incident-message'].emit('input');
-  ui.elements['incident-new-severity'].value = '2';
+  ui.elements['incident-update-severity-4'].checked = false; ui.elements['incident-update-severity-2'].checked = true;
   ui.elements['incident-tab-trigger'].emit('click'); await tick();
   assert.equal(occurrenceRequests, 1);
   assert.equal(ui.elements['incident-trigger-rows'].children.length, 10);
@@ -700,7 +702,7 @@ test('modal preserves pending changes across tabs and paginates cached trigger e
   assert.equal(ui.elements['incident-trigger-pagination'].children[2].disabled, false);
   ui.elements['incident-tab-update'].emit('click');
   assert.equal(ui.elements['incident-message'].value, 'Análise em andamento');
-  assert.equal(ui.elements['incident-new-severity'].value, '2');
+  assert.equal(ui.elements['incident-update-severity-2'].checked, true);
   assert.equal(ui.elements['incident-update-save'].disabled, false);
   ui.elements['incident-tab-trigger'].emit('click'); await tick();
   assert.equal(occurrenceRequests, 1);
@@ -723,10 +725,9 @@ test('trigger history retries a failed request and shows its empty state', async
 });
 
 
-test('summary removes redundant fields, aligns tags and copies the complete expression', async () => {
+test('summary renders event fields, tags and the complete expression as text', async () => {
   const expression = 'max(/045-077_A/mikrotik.wl.peer.rxsignal[100.209.84.244.87],5m)<-72';
-  const copied = [];
-  const ui = await surface(response, { copy: async value => copied.push(value), api: async () => ({
+  const ui = await surface(response, { api: async () => ({
     ok: true, json: async () => ({ ...details, expression, operationalData: '-79 dBm',
       latestReading: { value: '0', units: '!dBm', collectedAt: 200000 },
       tags: [{ tag: 'scope', value: 'availability' }] }),
@@ -738,13 +739,9 @@ test('summary removes redundant fields, aligns tags and copies the complete expr
   assert.equal(properties[9].textContent, '-79 dBm');
   assert.equal(properties[11].children[0].textContent, 'scope: availability');
   assert.equal(ui.elements['incident-latest-value'].textContent, '0 dBm');
-  const operational = ui.elements['incident-operational-properties'].children;
-  assert.equal(operational[0].textContent, 'Última coleta');
-  assert.equal(operational[2].textContent, 'Expressão da trigger');
-  const expressionCell = operational[3];
-  await expressionCell.children[1].listeners.click();
-  assert.deepEqual(copied, [expression]);
-  assert.equal(expressionCell.children[2].textContent, 'Copiado');
+  const expressionCell = ui.elements['incident-trigger-expression'];
+  assert.equal(expressionCell.textContent, expression);
+  assert.equal(expressionCell.children.length, 0);
 });
 
 test('summary leaves missing item data unavailable without substituting the event opening', async () => {
@@ -753,7 +750,7 @@ test('summary leaves missing item data unavailable without substituting the even
   }) }) });
   ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click'); await tick();
   assert.equal(ui.elements['incident-latest-value'].textContent, '—');
-  assert.equal(ui.elements['incident-operational-properties'].children[1].textContent, '—');
+  assert.equal(ui.elements['incident-latest-collection'].textContent, '—');
   assert.equal(ui.elements['incident-event-properties'].children.length, 10);
 });
 
@@ -892,8 +889,8 @@ test('update history retains the table heading when empty and shows newest updat
   assert.equal(rows[0].children[2].textContent, 'carlos');
   assert.equal(rows[0].children[3].children[0].textContent, 'Reconhecido');
   const detailContent = rows[1].children[0].children[0];
-  assert.equal(detailContent.children[1].children[0].children[1].textContent, '13/11/2026 09:04');
-  assert.equal(detailContent.children[1].children[1].children[1].textContent, 'carlos');
+  assert.equal(detailContent.children[0].children[0].children[1].textContent, '13/11/2026 09:04');
+  assert.equal(detailContent.children[0].children[1].children[1].textContent, 'carlos');
   assert.equal(rows[1].hidden, true);
 });
 
@@ -986,62 +983,49 @@ test('trigger history comment icons load only the selected occurrence including 
 });
 
 
-test('colored severity menu preserves the form value and applies changes only on confirmation', async () => {
-  const updates = [];
-  const ui = await surface(response, { admin: true, api: async (url, init) => {
-    if (init.method === 'POST') { updates.push(JSON.parse(init.body)); return { ok: true }; }
-    return { ok: true, json: async () => details };
-  } });
-  ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click'); await tick();
-  ui.elements['incident-tab-update'].emit('click');
-  const trigger = ui.elements['incident-severity-trigger'], menu = ui.elements['incident-severity-listbox'];
-  assert.equal(ui.elements['incident-new-severity'].hidden, true);
-  assert.equal(trigger.disabled, false);
-  assert.equal(ui.elements['incident-severity-value'].textContent, 'Alta');
-  assert.equal(menu.children.length, 6);
-  for (const option of menu.children) {
-    assert.equal(option.children[0].className, 'incident-severity-choice-dot');
-    assert.ok(option.children[1].textContent);
-  }
-  trigger.emit('click');
-  assert.equal(trigger.attributes['aria-expanded'], 'true');
-  assert.equal(menu.children[4].attributes['aria-selected'], 'true');
-  menu.children[2].emit('click');
-  assert.equal(menu.hidden, true);
-  assert.equal(trigger.attributes['aria-expanded'], 'false');
-  assert.equal(ui.elements['incident-new-severity'].value, '2');
-  assert.equal(ui.elements['incident-severity-value'].textContent, 'Atenção');
-  assert.equal(menu.children[2].attributes['aria-selected'], 'true');
-  assert.equal(ui.elements['incident-update-save'].disabled, false);
-  assert.equal(updates.length, 0);
-  ui.elements['incident-tab-summary'].emit('click');
-  ui.elements['incident-tab-update'].emit('click');
-  assert.equal(ui.elements['incident-severity-value'].textContent, 'Atenção');
-  await ui.elements['incident-update-form'].listeners.submit({ preventDefault() {} });
-  assert.equal(updates.length, 1);
-  assert.equal(updates[0].severity, 2);
+test('Messages has its own panel and participates in keyboard tab navigation', async () => {
+  const ui = await surface(response, { admin: true, api: async () => ({ ok: true, json: async () => details }) });
+  ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click');
+  await tick();
+  ui.elements['incident-tab-messages'].emit('click');
+  assert.equal(ui.elements['incident-panel-messages'].hidden, false);
+  assert.equal(ui.elements['incident-panel-update'].hidden, true);
+  ui.elements['incident-tab-messages'].listeners.keydown({ key: 'ArrowRight', preventDefault() {} });
+  assert.equal(ui.elements['incident-panel-update'].hidden, false);
+  ui.elements['incident-tab-update'].listeners.keydown({ key: 'ArrowLeft', preventDefault() {} });
+  assert.equal(ui.elements['incident-panel-messages'].hidden, false);
 });
 
-test('severity menu supports keyboard selection, Escape and permission restrictions', async () => {
-  const ui = await surface(response, { admin: true, api: async () => ({ ok: true, json: async () => details }) });
-  ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click'); await tick();
-  const trigger = ui.elements['incident-severity-trigger'], menu = ui.elements['incident-severity-listbox'];
-  const key = key => ({ key, preventDefault() {}, stopPropagation() {} });
-  trigger.listeners.keydown(key('ArrowDown'));
-  assert.equal(menu.hidden, false);
-  menu.listeners.keydown(key('Home'));
-  menu.listeners.keydown(key('Enter'));
-  assert.equal(ui.elements['incident-new-severity'].value, '0');
-  trigger.emit('click');
-  menu.listeners.keydown(key('End'));
-  menu.listeners.keydown(key('Escape'));
-  assert.equal(menu.hidden, true);
-  assert.equal(ui.elements['incident-new-severity'].value, '0');
-  const readonly = await surface(response, { admin: true,
-    api: async () => ({ ok: true, json: async () => ({ ...details, writable: false }) }),
-  });
-  readonly.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click'); await tick();
-  assert.equal(readonly.elements['incident-severity-trigger'].disabled, true);
-  readonly.elements['incident-severity-trigger'].emit('click');
-  assert.equal(readonly.elements['incident-severity-listbox'].hidden, true);
+test('individual updates recognize and unrecognize the same incident', async () => {
+  let acknowledged = false;
+  const updates = [];
+  const ui = await surface(response, { admin: true, api: async (url, init) => {
+    if (init.method === 'POST') {
+      const update = JSON.parse(init.body);
+      updates.push(update);
+      acknowledged = update.acknowledge;
+      return { ok: true };
+    }
+    return { ok: true, json: async () => ({ ...details, acknowledged }) };
+  } });
+  ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click');
+  await tick();
+  const action = ui.elements['incident-recognize'];
+  const label = ui.elements['incident-recognize-label'];
+  const save = ui.elements['incident-update-save'];
+  const submit = () => ui.elements['incident-update-form'].listeners.submit({ preventDefault() {} });
+
+  for (const name of ['Reconhecer incidente', 'Desconhecer incidente']) {
+    assert.equal(label.textContent, name);
+    assert.equal(action.checked, false);
+    assert.equal(save.disabled, true);
+    action.checked = true;
+    action.emit('change');
+    assert.equal(save.disabled, false);
+    await submit();
+  }
+
+  assert.deepEqual(updates.map(({ acknowledge, unacknowledge }) => [acknowledge, unacknowledge]),
+    [[true, false], [false, true]]);
+  assert.equal(label.textContent, 'Reconhecer incidente');
 });
