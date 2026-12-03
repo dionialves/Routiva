@@ -185,10 +185,17 @@
       marked[side].clear(); lists();
     });
   }
-  for (const side of ['available', 'selected']) $(side + '-search').addEventListener('input', lists);
+  for (const side of ['available', 'selected']) {
+    const search = $(side + '-search');
+    search.addEventListener('input', lists);
+    search.addEventListener('keydown', event => {
+      if (event.key === 'Enter') event.preventDefault();
+    });
+  }
   for (const id of ['close', 'cancel']) $(id).addEventListener('click', () => { if (!busy) $('dialog').close(); });
   $('dialog').addEventListener('cancel', event => { if (busy) event.preventDefault(); });
-  $('save').addEventListener('click', async () => {
+  $('import-form').addEventListener('submit', async event => {
+    event.preventDefault();
     if (busy || selected.size === 0) return;
     busy = true; lists(); feedback('Definindo hosts como AP…', true);
     try {

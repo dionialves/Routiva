@@ -150,6 +150,10 @@ dialog.standard-modal.form-dialog.app-modal {
 .standard-modal .modal-check-options input { margin:0; accent-color:var(--focus); }
 .standard-modal .modal-check-options label:has(input:disabled) { color:var(--disabled-text); cursor:default; }
 @media(prefers-color-scheme:dark) {
+  .standard-modal .modal-outlined-controls {
+    --modal-checkbox-border:var(--modal-control-border);
+    --button-border:var(--modal-control-border);
+  }
   dialog.standard-modal {
     --modal-bg:#0a2d45;
     --modal-control-border:#48738e;
@@ -180,19 +184,19 @@ dialog.standard-modal.form-dialog.app-modal {
   .standard-modal textarea:focus-visible { border-color:var(--cyan); }
 }
 @media(prefers-color-scheme:dark) and (forced-colors:none) {
-  .standard-modal .modal-check-options input[type=checkbox] {
+  .standard-modal :is(.modal-check-options, .modal-outlined-controls) input[type=checkbox] {
     appearance:none;
     display:grid;
     place-items:center;
-    border:1px solid #bad3e3;
+    border:1px solid var(--modal-checkbox-border, #bad3e3);
     border-radius:4px;
     background:#143c54;
   }
-  .standard-modal .modal-check-options input:checked {
+  .standard-modal :is(.modal-check-options, .modal-outlined-controls) input[type=checkbox]:checked {
     background:var(--cyan);
-    border-color:var(--cyan);
+    border-color:var(--modal-checkbox-border, var(--cyan));
   }
-  .standard-modal .modal-check-options input:checked::after {
+  .standard-modal :is(.modal-check-options, .modal-outlined-controls) input[type=checkbox]:checked::after {
     content:'';
     width:5px;
     height:9px;
@@ -200,7 +204,7 @@ dialog.standard-modal.form-dialog.app-modal {
     border-width:0 2px 2px 0;
     transform:translateY(-1px) rotate(45deg);
   }
-  .standard-modal .modal-check-options input:disabled { opacity:.58; }
+  .standard-modal :is(.modal-check-options, .modal-outlined-controls) input[type=checkbox]:disabled { opacity:.58; }
 }
 @media(prefers-color-scheme:light) {
   .standard-modal {

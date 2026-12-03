@@ -34,7 +34,7 @@ async function surface(initialRows = [], candidates = [{ id: '42', name: '<AP A>
   installPagination(context, elements, {'ap-pagination': ['APs', 'ap-previous', 'ap-page-count', 'ap-next']});
   vm.runInNewContext(fs.readFileSync('src/main/resources/static/access-points.js', 'utf8'), context);
   await flush();
-  return { elements, requests, fail: () => { fail = true; }, click: async id => { await elements['ap-' + id].handlers.click(); await flush(); } };
+  return { elements, requests, fail: () => { fail = true; }, submit: () => elements['ap-import-form'].handlers.submit({ preventDefault() {} }), click: async id => { await elements['ap-' + id].handlers.click(); await flush(); } };
 }
 function mark(e, side, index = 0) {
   const checkbox = e['ap-' + side].children[index].children[0].children[0];
@@ -59,7 +59,7 @@ test('arrows physically transfer hosts and only the saved selection is posted', 
   assert.equal(hostRows(e, 'selected').length, 0);
   assert.equal(e['ap-available'].children.length, 2);
   mark(e, 'available');
-  await ui.click('select'); await ui.click('save');
+  await ui.click('select'); await ui.submit();
   const posted = ui.requests.find(request => request.options.method === 'POST');
   assert.deepEqual(JSON.parse(posted.options.body), { hostIds: ['42'] });
   assert.equal(e['ap-dialog'].open, false);
@@ -71,7 +71,7 @@ test('arrows physically transfer hosts and only the saved selection is posted', 
 test('failed save preserves selection and cancel does not persist', async () => {
   const ui = await surface(), e = ui.elements;
   await ui.click('import'); mark(e, 'available');
-  await ui.click('select'); ui.fail(); await ui.click('save');
+  await ui.click('select'); ui.fail(); await ui.submit();
   assert.equal(e['ap-dialog'].open, true);
   assert.equal(e['ap-selected'].children.length, 1);
   assert.equal(e['ap-import-state'].textContent, 'Inventário alterado');
@@ -128,7 +128,7 @@ test('search preserves marks, counts include hidden hosts, and removing selectio
 
 test('empty selection cannot submit', async () => {
   const ui = await surface();
-  await ui.click('import'); await ui.click('save');
+  await ui.click('import'); await ui.submit();
   assert.equal(ui.requests.filter(request => request.options.method === 'POST').length, 0);
 });
 
