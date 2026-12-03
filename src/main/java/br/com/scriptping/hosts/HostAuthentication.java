@@ -1,6 +1,7 @@
 package br.com.scriptping.hosts;
 
 import br.com.scriptping.equipment.EquipmentProvider;
+import br.com.scriptping.swos.SwosHttp;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.http.HttpStatus;
@@ -77,7 +78,7 @@ public class HostAuthentication {
         return "ACTIVE".equals(credentials.status()) && Objects.equals(credentials.verifiedIp(), address) ? "ACTIVE" : "ERROR";
     }
     private EquipmentProvider provider(String name) {
-        if (!Set.of("MikroTik", "Ubiquiti", "Datacom", "Mimosa", "Cisco", "Digistar").contains(Objects.toString(name, "")))
+        if (!Set.of("MikroTik", "Ubiquiti", "Datacom", "Mimosa", "Cisco", "Digistar", SwosHttp.MANUFACTURER).contains(Objects.toString(name, "")))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Selecione um Fabricante");
         return providers.stream().filter(p -> p.manufacturer().equals(name)).findFirst().orElseThrow(() ->
             new ResponseStatusException(HttpStatus.BAD_REQUEST, "Fabricante não suportado."));
@@ -124,7 +125,8 @@ public class HostAuthentication {
     private Result attempt(String id, String manufacturer, EquipmentProvider.Connection connection) {
         try {
             provider(manufacturer).testConnection(repository.target(id), connection);
-            return new Result(true, "Conexão validada com " + manufacturer + ".");
+            String label = "MikroTik".equals(manufacturer) ? "MikroTik RouterOS" : manufacturer;
+            return new Result(true, "Conexão validada com " + label + ".");
         } catch (RuntimeException ex) {
             if ("Mimosa".equals(manufacturer) && ex instanceof ResponseStatusException response && response.getReason() != null)
                 return new Result(false, response.getReason());

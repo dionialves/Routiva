@@ -240,20 +240,26 @@
     return Object.assign(input, { useIp: field('useIp').value === 'true', snmpVersion: Number(field('snmpVersion').value),
       active: field('active').checked, groupIds: selected('host-group'), templateIds: selected('host-template') });
   }
+  function defaultAuthPort(manufacturer) {
+    if (manufacturer === 'Mimosa') return 443;
+    if (manufacturer === 'MikroTik SwOS') return 80;
+    return 8728;
+  }
   function updateAuthFields() {
     const manufacturer = $('host-auth-manufacturer').value;
     const mikrotik = manufacturer === 'MikroTik';
+    const swos = manufacturer === 'MikroTik SwOS';
     const mimosa = manufacturer === 'Mimosa';
     $('host-auth-test').disabled = !authLoaded || !current || !manufacturer;
     $('host-auth-ports').classList.toggle('host-auth-ports-mikrotik', mikrotik);
-    $('host-auth-port-label').textContent = mimosa ? 'Porta HTTPS' : 'Porta API';
-    $('host-auth-port-row').hidden = !mikrotik && !mimosa;
-    $('host-auth-port').disabled = !mikrotik && !mimosa;
+    $('host-auth-port-label').textContent = mimosa ? 'Porta HTTPS' : swos ? 'Porta HTTP' : 'Porta API';
+    $('host-auth-port-row').hidden = !mikrotik && !mimosa && !swos;
+    $('host-auth-port').disabled = !mikrotik && !mimosa && !swos;
     $('host-auth-tls-row').hidden = !mikrotik;
     $('host-auth-tls').disabled = !mikrotik;
     for (const protocol of ['ssh', 'telnet']) {
-      $(`host-${protocol}-port-row`).hidden = mimosa;
-      $(`host-${protocol}-port`).disabled = mimosa;
+      $(`host-${protocol}-port-row`).hidden = mimosa || swos;
+      $(`host-${protocol}-port`).disabled = mimosa || swos;
     }
     $('host-auth-login-field').hidden = mimosa;
     if (mimosa) $('host-auth-login').value = 'configure';
@@ -273,7 +279,7 @@
     const manufacturer = $('host-auth-manufacturer').value;
     return { manufacturer, login: $('host-auth-login').value,
       password: $('host-auth-password').value || undefined,
-      port: ['MikroTik', 'Mimosa'].includes(manufacturer) ? Number($('host-auth-port').value) : null,
+      port: ['MikroTik', 'Mimosa', 'MikroTik SwOS'].includes(manufacturer) ? Number($('host-auth-port').value) : null,
       tls: manufacturer === 'Mimosa' || (manufacturer === 'MikroTik' && $('host-auth-tls').checked) };
   }
   function tab(name, focus = false) {
@@ -309,7 +315,7 @@
       ]) : [{ sshPort: 22, telnetPort: 23 }, { enabled: false, retention: 5 }];
       if (current !== host || !dialog.open) return;
       for (const name of ['manufacturer', 'login']) $(`host-auth-${name}`).value = c[name] || '';
-      $('host-auth-password').value = ''; $('host-auth-port').value = c.port || (c.manufacturer === 'Mimosa' ? 443 : 8728);
+      $('host-auth-password').value = ''; $('host-auth-port').value = c.port || defaultAuthPort(c.manufacturer);
       $('host-auth-tls').checked = c.tls;
       updatePasswordPlaceholder(c.passwordConfigured);
       $('host-ssh-port').value = c.sshPort;
@@ -335,7 +341,7 @@
       hideAuthPassword();
     }
     $('host-auth-tls').checked = mimosa;
-    $('host-auth-port').value = mimosa ? 443 : 8728;
+    $('host-auth-port').value = defaultAuthPort(manufacturer);
     updateAuthFields();
   });
   $('host-auth-password-toggle').addEventListener('click', event => {

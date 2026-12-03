@@ -74,6 +74,7 @@
   TableSort.bind('backup-rows', order => { entryOrder = order; page = 0; renderEntries(); });
 
   function renderEntries() {
+    const manufacturerLabel = name => name === 'MikroTik' ? 'MikroTik RouterOS' : name;
     const groupIds = filterSelection('backup-history-group');
     const hostIds = filterSelection('backup-history-host');
     const filtered = entries.filter(entry => (!hostIds.size || hostIds.has(entry.hostId)) &&
@@ -83,7 +84,7 @@
     const rows = $('backup-rows');
     rows.replaceChildren();
     const ordered = TableSort.sort(filtered, entryOrder, [
-      entry => entry.hostName, entry => entry.manufacturer, entry => entry.createdAt, entry => entry.filename,
+      entry => entry.hostName, entry => manufacturerLabel(entry.manufacturer), entry => entry.createdAt, entry => entry.filename,
     ]);
     for (const entry of ordered.slice(start, start + pageSize)) {
       const row = rows.insertRow();
@@ -103,7 +104,7 @@
       }
       heading.append(link);
       row.append(heading);
-      cell(row, entry.manufacturer);
+      cell(row, manufacturerLabel(entry.manufacturer));
       cell(row, date.format(entry.createdAt));
       cell(row, entry.filename);
     }

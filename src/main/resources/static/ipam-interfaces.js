@@ -75,6 +75,7 @@
   const scanRows = document.getElementById('ipam-scan-rows');
   const all = document.getElementById('ipam-scan-all');
   const error = document.getElementById('ipam-scan-error');
+  const physicalPorts = document.getElementById('ipam-scan-ports');
   const ipv6 = document.getElementById('ipam-scan-ipv6');
   const vlanNotice = document.getElementById('ipam-scan-vlan');
   const zabbix = document.getElementById('ipam-scan-zabbix');
@@ -327,6 +328,7 @@
     cleanupOnly = false;
     include.querySelector('span').textContent = 'Incluir';
     results.hidden = ipv6.hidden = vlanNotice.hidden = zabbix.hidden = error.hidden = true;
+    if (physicalPorts) physicalPorts.hidden = true;
     scanRows.replaceChildren();
     syncSelection();
   }
@@ -389,7 +391,12 @@
         row.insertCell().textContent = interfaceName;
         row.insertCell().textContent = vid ?? '—';
       });
-      ipv6.hidden = preview.ipv6Read || preview.zabbixFallback;
+      const ports = preview.physicalPorts ?? [];
+      if (ports.length && physicalPorts) {
+        physicalPorts.textContent = `Portas físicas (${ports.length}): ${ports.join(', ')}`;
+        physicalPorts.hidden = false;
+      }
+      ipv6.hidden = preview.ipv6Read || preview.zabbixFallback || ports.length > 0;
       vlanNotice.hidden = preview.vlanRead !== false;
       zabbix.hidden = !preview.zabbixFallback;
       results.hidden = false;

@@ -413,6 +413,7 @@
     <p id="ipam-scan-ipv6" role="status" hidden>A consulta IPv6 está indisponível. A prévia contém apenas endereços IPv4.</p>
     <p id="ipam-scan-vlan" role="status" hidden>O IP de gerência foi encontrado. O estado da VLAN de gerência está indisponível nesta leitura.</p>
     <p id="ipam-scan-zabbix" role="status" hidden>Host sem credenciais de acesso. A prévia contém o IP cadastrado no Zabbix.</p>
+    <p id="ipam-scan-ports" role="status" hidden></p>
     <section id="ipam-scan-results" class="ipam-scan-results" aria-labelledby="ipam-scan-results-title" hidden>
       <div th:replace="~{design-system :: tableHeading('ipam-scan-results-title', 'Interfaces encontradas', 'network', 'ipam-scan-rows')}"></div>
       <div th:replace="~{design-system :: dataTable('Interfaces encontradas', ~{ipam-fragments :: scanRows})}"></div>

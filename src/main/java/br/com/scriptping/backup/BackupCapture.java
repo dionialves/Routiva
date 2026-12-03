@@ -4,6 +4,7 @@ import br.com.scriptping.equipment.EquipmentProvider.Connection;
 import br.com.scriptping.hosts.HostConnections;
 import br.com.scriptping.hosts.HostRepository;
 import br.com.scriptping.mimosa.MimosaHttps;
+import br.com.scriptping.swos.SwosHttp;
 import br.com.scriptping.ubiquiti.UbiquitiSsh;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -16,17 +17,18 @@ import org.springframework.stereotype.Component;
 
 @Component
 class BackupCapture {
-    private static final Set<String> SUPPORTED = Set.of("MikroTik", "Ubiquiti", "Cisco", "Datacom", "Mimosa", "Digistar");
+    private static final Set<String> SUPPORTED = Set.of("MikroTik", "Ubiquiti", "Cisco", "Datacom", "Mimosa", "Digistar", SwosHttp.MANUFACTURER);
     private final HostRepository hosts;
     private final HostConnections connections;
     private final UbiquitiSsh ssh;
     private final MimosaHttps mimosa;
     private final DigistarBackup digistar;
+    private final SwosHttp swos;
     private final int timeoutSeconds;
 
     record Result(String hostName, String manufacturer, String extension, byte[] content, boolean text) {}
 
-    BackupCapture(HostRepository hosts, HostConnections connections, UbiquitiSsh ssh, MimosaHttps mimosa, DigistarBackup digistar,
+    BackupCapture(HostRepository hosts, HostConnections connections, UbiquitiSsh ssh, MimosaHttps mimosa, DigistarBackup digistar, SwosHttp swos,
                   @org.springframework.beans.factory.annotation.Value("${BACKUP_EXPORT_TIMEOUT_SECONDS:120}") int timeoutSeconds) {
         if (timeoutSeconds < 1 || timeoutSeconds > Integer.MAX_VALUE / 1000) {
             throw new IllegalArgumentException("BACKUP_EXPORT_TIMEOUT_SECONDS fora do intervalo suportado.");
@@ -37,6 +39,7 @@ class BackupCapture {
         this.ssh = ssh;
         this.mimosa = mimosa;
         this.digistar = digistar;
+        this.swos = swos;
     }
 
     static boolean supports(String manufacturer) {
@@ -52,12 +55,12 @@ class BackupCapture {
         String vendor = saved.manufacturer();
         var credentials = vendor.equals("MikroTik") ? connections.requireSsh(host, saved) : connections.require(host, saved);
         Integer sshPort = switch (vendor) {
-            case "Mimosa" -> null;
+            case "Mimosa", SwosHttp.MANUFACTURER -> null;
             case "MikroTik" -> credentials.port();
             default -> hosts.terminalPorts(hostId).sshPort();
         };
+        String transport = SwosHttp.MANUFACTURER.equals(vendor) ? "HTTP" : sshPort == null ? "HTTPS" : "SSH";
         try {
-            String transport = sshPort == null ? "HTTPS" : "SSH";
             int port = sshPort == null ? credentials.port() : sshPort;
             progress.accept("Conectando ao host via " + transport + " na porta " + port);
             Runnable connected = () -> {
@@ -70,12 +73,12 @@ class BackupCapture {
                 throw authenticationRejected(hostId, saved, sshPort);
             }
             throw new IOException(transportFailure(ex, "SSH", sshPort), ex);
-        } catch (MimosaHttps.AuthenticationRejected | br.com.scriptping.digistar.DigistarCli.AuthenticationRejected ex) {
+        } catch (MimosaHttps.AuthenticationRejected | SwosHttp.AuthenticationRejected | br.com.scriptping.digistar.DigistarCli.AuthenticationRejected ex) {
             throw authenticationRejected(hostId, saved, sshPort);
         } catch (javax.net.ssl.SSLException ex) {
             throw new IOException("Falha na negociação TLS ou na validação do certificado HTTPS da Mimosa.", ex);
         } catch (java.net.SocketException | java.net.SocketTimeoutException | java.net.UnknownHostException ex) {
-            throw new IOException(transportFailure(ex, sshPort == null ? "HTTPS" : "SSH",
+            throw new IOException(transportFailure(ex, transport,
                 sshPort == null ? credentials.port() : sshPort), ex);
         }
     }
@@ -111,6 +114,10 @@ class BackupCapture {
 
     private Result capture(br.com.scriptping.zabbix.Host host, String vendor, Connection credentials, Integer sshPort,
                            Runnable connected, Consumer<String> progress) throws Exception {
+        if (SwosHttp.MANUFACTURER.equals(vendor)) {
+            byte[] content = swos.backup(host.ip(), credentials, connected, timeoutSeconds);
+            return new Result(host.name(), vendor, ".swb", content, false);
+        }
         if (vendor.equals("Mimosa")) {
             byte[] content = mimosa.backup(host.ip(), credentials.port(), credentials.password(), connected, timeoutSeconds);
             String text = textContent(content);

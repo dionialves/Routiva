@@ -61,7 +61,7 @@ class BackupTests {
         var hosts = org.mockito.Mockito.mock(HostRepository.class);
         var connections = org.mockito.Mockito.mock(br.com.scriptping.hosts.HostConnections.class);
         var ssh = org.mockito.Mockito.mock(br.com.scriptping.ubiquiti.UbiquitiSsh.class);
-        var capture = new BackupCapture(hosts, connections, ssh, null, null, 120);
+        var capture = new BackupCapture(hosts, connections, ssh, null, null, null, 120);
         var host = new br.com.scriptping.zabbix.Host("1", "Switch", "192.0.2.10", List.of());
         var saved = new HostRepository.Credentials("Datacom", "backup", "encrypted", null, true,
             "ACTIVE", null, host.ip(), false, 1L);
@@ -81,6 +81,31 @@ class BackupTests {
         verify(hosts, never()).markAuthenticationRejected(anyString(), any(), any(), anyString());
         assertThatThrownBy(() -> capture.capture("1", message -> {})).hasMessageContaining("Credenciais rejeitadas");
         verify(hosts).markAuthenticationRejected(eq("1"), eq(saved), eq(2222), contains("Credenciais rejeitadas"));
+    }
+
+    @Test
+    void downloadsSwosBackupUsingTheConfiguredHttpPort() throws Exception {
+        var hosts = mock(HostRepository.class);
+        var connections = mock(br.com.scriptping.hosts.HostConnections.class);
+        var swos = mock(br.com.scriptping.swos.SwosHttp.class);
+        var host = new br.com.scriptping.zabbix.Host("1", "Switch", "192.0.2.10", List.of());
+        var saved = new HostRepository.Credentials("MikroTik SwOS", "backup", "encrypted", 8080, true,
+            "ACTIVE", null, host.ip(), false, 1L);
+        var connection = new br.com.scriptping.equipment.EquipmentProvider.Connection("backup", "password", 8080);
+        byte[] backup = {1, 2, 3};
+        when(hosts.target("1")).thenReturn(host);
+        when(hosts.credentials("1")).thenReturn(saved);
+        when(connections.require(host, saved)).thenReturn(connection);
+        when(swos.backup(eq(host.ip()), eq(connection), any(), eq(120))).thenReturn(backup);
+        var events = new java.util.ArrayList<String>();
+
+        var result = new BackupCapture(hosts, connections, null, null, null, swos, 120).capture("1", events::add);
+
+        assertThat(events).contains("Conectando ao host via HTTP na porta 8080");
+        assertThat(result.extension()).isEqualTo(".swb");
+        assertThat(result.text()).isFalse();
+        assertThat(result.content()).containsExactly(backup);
+        verify(hosts, never()).terminalPorts("1");
     }
 
     @Test

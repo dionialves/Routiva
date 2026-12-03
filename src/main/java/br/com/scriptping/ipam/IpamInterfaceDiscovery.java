@@ -7,6 +7,7 @@ import br.com.scriptping.equipment.EquipmentProvider.Connection;
 import br.com.scriptping.hosts.HostConnections;
 import br.com.scriptping.hosts.HostRepository;
 import br.com.scriptping.mimosa.MimosaHttps;
+import br.com.scriptping.swos.SwosHttp;
 import br.com.scriptping.ubiquiti.UbiquitiSsh;
 import br.com.scriptping.zabbix.Host;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -32,7 +33,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 class IpamInterfaceDiscovery {
-    private static final Set<String> SUPPORTED = Set.of("MikroTik", "Mimosa", "Digistar", "Datacom", "Ubiquiti", "Cisco");
+    private static final Set<String> SUPPORTED = Set.of("MikroTik", "Mimosa", "Digistar", "Datacom", "Ubiquiti", "Cisco", SwosHttp.MANUFACTURER);
     private static final IpPrefix IPV4_LINK_LOCAL = IpPrefix.parse("169.254.0.0/16");
     private static final IpPrefix IPV6_LINK_LOCAL = IpPrefix.parse("fe80::/10");
     private static final Logger LOG = LoggerFactory.getLogger(IpamInterfaceDiscovery.class);
@@ -41,6 +42,7 @@ class IpamInterfaceDiscovery {
     private final HostConnections connections;
     private final UbiquitiSsh ssh;
     private final MimosaHttps mimosa;
+    private final SwosHttp swos;
     private final ObjectMapper json;
     private final IpamAddressRepository addresses;
     private final TransactionTemplate transactions;
@@ -48,12 +50,13 @@ class IpamInterfaceDiscovery {
     private final Set<String> scanning = ConcurrentHashMap.newKeySet();
 
     IpamInterfaceDiscovery(HostRepository hosts, HostConnections connections, UbiquitiSsh ssh,
-                           MimosaHttps mimosa, ObjectMapper json, IpamAddressRepository addresses,
+                           MimosaHttps mimosa, SwosHttp swos, ObjectMapper json, IpamAddressRepository addresses,
                            TransactionTemplate transactions, IpamDiscoveryRules discoveryRules) {
         this.hosts = hosts;
         this.connections = connections;
         this.ssh = ssh;
         this.mimosa = mimosa;
+        this.swos = swos;
         this.json = json;
         this.addresses = addresses;
         this.transactions = transactions;
@@ -61,9 +64,9 @@ class IpamInterfaceDiscovery {
     }
 
     record Result(List<IpamAddressRepository.Discovered> rows, boolean ipv6Read, boolean zabbixFallback, boolean vlanRead,
-                  Long inventoryReadAt, Set<String> observedInterfaces) {
+                  Long inventoryReadAt, Set<String> observedInterfaces, List<String> physicalPorts) {
         Result(List<IpamAddressRepository.Discovered> rows, boolean ipv6Read, boolean zabbixFallback, boolean vlanRead) {
-            this(rows, ipv6Read, zabbixFallback, vlanRead, null, Set.of());
+            this(rows, ipv6Read, zabbixFallback, vlanRead, null, Set.of(), List.of());
         }
 
         Result(List<IpamAddressRepository.Discovered> rows, boolean ipv6Read, boolean zabbixFallback) {
@@ -115,12 +118,20 @@ class IpamInterfaceDiscovery {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Não foi possível ler a senha cadastrada. Confira a chave de proteção do app ou informe a senha novamente no host.", ex);
             }
-            String protocol = "Mimosa".equals(manufacturer) ? "HTTPS" : "SSH";
+            String protocol = switch (manufacturer) {
+                case SwosHttp.MANUFACTURER -> "HTTP";
+                case "Mimosa" -> "HTTPS";
+                default -> "SSH";
+            };
             LOG.info("Descoberta IPAM do host {} ({}): conectando via {} na porta {}", hostId, manufacturer, protocol, credentials.port());
             long startedAt = System.currentTimeMillis();
             Result result;
             try {
-                result = "Mimosa".equals(manufacturer) ? readMimosa(target, credentials) : readSsh(target, manufacturer, credentials);
+                result = switch (manufacturer) {
+                    case SwosHttp.MANUFACTURER -> readSwos(target, credentials);
+                    case "Mimosa" -> readMimosa(target, credentials);
+                    default -> readSsh(target, manufacturer, credentials);
+                };
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Descoberta interrompida.", ex);
@@ -129,7 +140,7 @@ class IpamInterfaceDiscovery {
             } catch (ResponseStatusException ex) {
                 throw ex;
             } catch (Exception ex) {
-                if (fallbackOnAuthFailure && (ex instanceof MimosaHttps.AuthenticationRejected
+                if (fallbackOnAuthFailure && (ex instanceof MimosaHttps.AuthenticationRejected || ex instanceof SwosHttp.AuthenticationRejected
                     || ex instanceof com.jcraft.jsch.JSchException && ex.getMessage() != null
                         && ex.getMessage().startsWith("Auth fail for methods '"))) {
                     return applyRules(zabbixAddress(hostId));
@@ -155,7 +166,7 @@ class IpamInterfaceDiscovery {
             var observedInterfaces = result.rows().stream().map(IpamAddressRepository.Discovered::interfaceName)
                 .collect(Collectors.toUnmodifiableSet());
             return applyRules(new Result(result.rows(), result.ipv6Read(), false, result.vlanRead(),
-                "Mimosa".equals(manufacturer) ? null : startedAt, observedInterfaces));
+                "Mimosa".equals(manufacturer) ? null : startedAt, observedInterfaces, result.physicalPorts()));
         } finally {
             scanning.remove(hostId);
         }
@@ -168,7 +179,7 @@ class IpamInterfaceDiscovery {
             .filter(row -> !configuration.excludes(row))
             .toList();
         return new Result(rows, result.ipv6Read(), result.zabbixFallback(), result.vlanRead(),
-            result.inventoryReadAt(), result.observedInterfaces());
+            result.inventoryReadAt(), result.observedInterfaces(), result.physicalPorts());
     }
 
     private Result zabbixAddress(String hostId) {
@@ -209,6 +220,14 @@ class IpamInterfaceDiscovery {
                 default -> throw new IllegalArgumentException("Fabricante sem suporte.");
             };
         }
+    }
+
+    private Result readSwos(Host host, Connection credentials) throws IOException {
+        var management = swos.management(host.ip(), credentials);
+        // SwOS exposes a management address without a subnet mask.
+        var address = new EquipmentAddressReaders.Address("Gerência", management.address() + "/32", management.vid());
+        return new Result(normalize(host.id(), List.of(address)), false, false, true, null, Set.of(),
+            swos.interfaces(host.ip(), credentials));
     }
 
     private Result readMimosa(Host host, Connection credentials) throws Exception {

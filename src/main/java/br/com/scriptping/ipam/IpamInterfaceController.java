@@ -217,7 +217,7 @@ class IpamInterfaceController {
                                boolean cleanupOnly) {}
     record ScanRow(String cidr, String interfaceName, Integer vid) {}
     record ScanPreview(String token, List<ScanRow> rows, boolean ipv6Read, boolean zabbixFallback, boolean vlanRead,
-                       boolean cleanupOnly) {}
+                       boolean cleanupOnly, List<String> physicalPorts) {}
     record Inclusion(String token, List<Integer> selected) {}
 
     record RulesUpdate(Long revision, List<IpamDiscoveryRules.Rule> rules) {}
@@ -263,7 +263,7 @@ class IpamInterfaceController {
                 result, cleanupOnly));
             return ResponseEntity.ok(new ScanPreview(token, result.rows().stream()
                 .map(row -> new ScanRow(row.cidr(), row.interfaceName(), row.vlanVid())).toList(),
-                result.ipv6Read(), result.zabbixFallback(), result.vlanRead(), cleanupOnly));
+                result.ipv6Read(), result.zabbixFallback(), result.vlanRead(), cleanupOnly, result.physicalPorts()));
         } catch (ResponseStatusException ex) {
             LOG.warn("Falha na descoberta de interfaces do host {}", hostId, ex);
             return ResponseEntity.status(ex.getStatusCode()).body(ex.getReason());
