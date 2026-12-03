@@ -31,8 +31,7 @@ public class HostController {
     }
     @PostMapping("/api/host-configurations") @ResponseBody
     public Map<String, String> create(@RequestBody ManagedHost.Input input) {
-        String saved = catalog.save(null, input);
-        inventory.refreshLocalHosts();
+        String saved = inventory.createHost(input);
         return Map.of("id", saved, "revision", catalog.revision(saved));
     }
     @PutMapping("/api/host-configurations/{id}") @ResponseBody

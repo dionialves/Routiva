@@ -251,6 +251,29 @@ public class ZabbixService {
             try { sync(); } catch (RuntimeException ex) { status = "Falha na sincronização; último inventário preservado"; }
         }
     }
+    public synchronized String createHost(br.com.scriptping.hosts.ManagedHost.Input input) {
+        String id = catalog.save(null, input);
+        var host = catalog.require(id);
+        var state = settings.current();
+        var groups = new HashSet<>(state.groups());
+        host.groups().forEach(group -> groups.add(group.id()));
+        var selected = new HashSet<>(state.hosts());
+        selected.add(id);
+
+        var inventory = new ArrayList<>(state.inventory());
+        var imported = new ArrayList<>(state.imported());
+        var entry = new Host(id, host.visibleName(), Objects.toString(host.ip(), ""),
+            host.groups().stream().map(group -> new Host.Group(group.id(), group.name())).toList(),
+            false, host.hostname());
+        imported.add(entry);
+        if (host.active()) inventory.add(entry);
+        settings.save(new ZabbixSettings.State(state.url(), state.username(), state.password(),
+            Set.copyOf(groups), Set.copyOf(selected), List.copyOf(inventory), state.lastSync(),
+            List.copyOf(imported), state.importResult()));
+        synchronizeCollector(hosts());
+        return id;
+    }
+
     public synchronized void refreshLocalHosts() {
         var local = catalog.all().stream().collect(java.util.stream.Collectors.toMap(br.com.scriptping.hosts.ManagedHost::id, h -> h));
         var removed = new HashSet<>(settings.current().hosts());

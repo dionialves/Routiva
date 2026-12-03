@@ -280,6 +280,7 @@
     $('host-edit-content').scrollTop = 0;
     activeTab = name;
     $('host-auth-test').hidden = name !== 'auth';
+    $('host-clone').hidden = name !== 'auth' || !current?.editable;
     for (const key of ['general', 'auth']) {
       const button = $(`host-${key}-tab`);
       button.setAttribute('aria-selected', String(key === name)); button.tabIndex = key === name ? 0 : -1;
@@ -483,7 +484,7 @@
     if (messages.length) window.notify?.(messages.join(' '), 'error');
     return !firstInvalid;
   }
-  function open(host, trigger) {
+  function open(host, trigger, source = null) {
     if (busy || !options) return;
     current = host; opener = trigger; form.reset(); hideAuthPassword(); clearErrors();
     $('host-dialog-title').textContent = host ? 'Editar host' : 'Novo host';
@@ -497,16 +498,26 @@
       for (const name of ['hostname', 'visibleName', 'description', 'ip', 'dns', 'port', 'snmpVersion', 'community']) field(name).value = host[name] ?? '';
       field('useIp').value = String(host.useIp); field('active').checked = host.active;
     }
-    picker('host-group', options.groups, host?.groups || []);
-    picker('host-template', options.templates, host?.templates || []);
+    if (source) {
+      $('host-dialog-title').textContent = 'Clonar host';
+      $('host-dialog-subtitle').textContent = 'Informe o nome e o endereço do novo host.';
+      for (const name of ['description', 'port', 'snmpVersion', 'community']) field(name).value = source[name] ?? '';
+      field('useIp').value = String(source.useIp);
+      field('active').checked = source.active;
+    }
+    const associations = source || host;
+    picker('host-group', options.groups, associations?.groups || []);
+    picker('host-template', options.templates, associations?.templates || []);
     endpointRequired(); baseline = JSON.stringify(readInput()); $('host-edit-content').scrollTop = 0; dialog.showModal(); tab('general'); loadAuth(host); field('hostname').focus();
   }
   function closeNow() { dialog.close(); $('host-auth-password').value = ''; updatePasswordPlaceholder(false); hideAuthPassword(); authLoaded = false; opener?.focus(); }
-  function requestClose() {
+  let discardAction;
+  function requestClose(action = closeNow) {
     if (busy) return;
     if (isDirty()) {
+      discardAction = action;
       closeTrigger = document.activeElement; discardDialog.showModal(); $('host-discard-cancel').focus();
-    } else closeNow();
+    } else action();
   }
   function setBusy(value, operation = 'save') {
     busy = value; form.setAttribute('aria-busy', String(value)); deleteDialog.setAttribute('aria-busy', String(value));
@@ -528,8 +539,8 @@
     });
   });
   $('host-new')?.addEventListener('click', event => open(null, event.currentTarget));
-  $('host-cancel').addEventListener('click', requestClose);
-  $('host-close').addEventListener('click', requestClose);
+  $('host-cancel').addEventListener('click', () => requestClose());
+  $('host-close').addEventListener('click', () => requestClose());
   dialog.addEventListener('cancel', event => {
     // First Escape closes a picker; a subsequent Escape closes the dialog.
     if (busy || [...form.querySelectorAll('details')].some(menu => menu.open) || event.defaultPrevented) {
@@ -557,7 +568,16 @@
   $('host-discard-cancel').addEventListener('click', cancelDiscard);
   $('host-discard-close').addEventListener('click', cancelDiscard);
   discardDialog.addEventListener('cancel', event => { event.preventDefault(); cancelDiscard(); });
-  $('host-discard-confirm').addEventListener('click', () => { discardDialog.close(); closeNow(); });
+  $('host-discard-confirm').addEventListener('click', () => { discardDialog.close(); discardAction(); });
+  $('host-clone').addEventListener('click', () => {
+    if (busy || !current?.editable) return;
+    const source = current;
+    const trigger = opener;
+    requestClose(() => {
+      closeNow();
+      open(null, trigger, source);
+    });
+  });
   $('host-delete').addEventListener('click', () => {
     if (busy || !current) return;
     $('host-delete-name').textContent = nameOf(current);

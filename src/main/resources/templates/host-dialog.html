@@ -5,7 +5,7 @@
 <th:block th:replace="~{design-system :: picker}"></th:block>
 <link rel="stylesheet" href="/hosts.css?v=20261203-observations-height">
 <script src="/multi-picker.js" defer></script>
-<script src="/hosts.js?v=20261203-standard-modal" defer></script>
+<script src="/hosts.js?v=20261203-clone" defer></script>
 </th:block></head><body>
 <th:block th:fragment="dialogs">
 <dialog th:replace="~{design-system :: standardModal('host-dialog', 'host-form', 'Novo host',
@@ -91,6 +91,7 @@
   </div>
   <th:block th:fragment="hostActions">
     <button id="host-delete" class="system-button system-button-danger" type="button" hidden><svg th:replace="~{shell :: icon('trash-2')}"></svg>Excluir host</button><button id="host-auth-test" type="button" class="system-button" hidden><svg th:replace="~{shell :: icon('refresh')}"></svg>Testar conexão</button>
+    <button id="host-clone" type="button" class="system-button" hidden><svg th:replace="~{shell :: icon('copy')}"></svg>Clonar host</button>
     <button th:replace="~{design-system :: modalButton('host-cancel', null, 'Cancelar', 'close', false, false)}"></button>
     <button th:replace="~{design-system :: modalButton('host-save', 'host-save-label', 'Salvar', 'check', true, false)}"></button>
   </th:block>
