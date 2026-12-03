@@ -102,6 +102,11 @@ dialog.standard-modal.form-dialog.app-modal {
   padding:20px var(--modal-dialog-inset) 14px;
   border-bottom:0;
 }
+.standard-modal .modal-header-divider {
+  flex:none;
+  margin-inline:var(--modal-dialog-inset);
+  border-top:1px solid var(--modal-control-border, var(--border-strong));
+}
 .standard-modal .analysis-tabs { margin:0 var(--modal-dialog-inset); }
 .standard-modal .analysis-tabs [role=tab][aria-selected=true] { border-bottom-color:transparent; box-shadow:none; }
 .standard-modal .analysis-tabs [role=tab][aria-selected=true]::after { content:none; }
@@ -126,6 +131,7 @@ dialog.standard-modal.form-dialog.app-modal {
 .standard-modal .modal-error { margin:0 var(--modal-dialog-inset) 12px; color:var(--error); font-size:13px; overflow-wrap:anywhere; }
 
 .standard-modal [role=tabpanel] { margin-inline:var(--modal-content-inset); min-width:0; }
+.standard-modal .modal-form-sections { display:grid; gap:var(--modal-section-gap); min-width:0; margin:0; padding:0; border:0; }
 .standard-modal .modal-section-title { margin:0 0 12px; font-size:17px; font-weight:600; line-height:1.25; }
 .standard-modal textarea {
   display:block;

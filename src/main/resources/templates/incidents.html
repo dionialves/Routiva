@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
 <head>
-  <th:block th:replace="~{shell :: security}"></th:block><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Incidentes • TraceOne</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><th:block th:replace="~{design-system :: base}"></th:block><link rel="stylesheet" href="/availability.css?v=20261127-table-states"><th:block th:replace="~{design-system :: picker}"></th:block><link rel="stylesheet" href="/incidents.css?v=20261203-standard-modal"><link rel="stylesheet" href="/host-menu.css?v=20261117-host-actions"><script src="/host-menu.js?v=20261202-sidebar-icons" defer></script><script src="/shell.js?v=20261129-submenu" defer></script><script src="/multi-picker.js?v=20261112-name-filter" defer></script><script src="/incidents.js?v=20261203-summary-expression" defer></script><th:block th:replace="~{design-system :: filters}"></th:block><th:block th:replace="~{design-system :: layout}"></th:block><th:block th:replace="~{design-system :: dialogStyles}"></th:block><th:block th:replace="~{design-system :: actions}"></th:block><th:block th:replace="~{host-dialog :: resources}"></th:block></head>
+  <th:block th:replace="~{shell :: security}"></th:block><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Incidentes • TraceOne</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><th:block th:replace="~{design-system :: base}"></th:block><link rel="stylesheet" href="/availability.css?v=20261127-table-states"><th:block th:replace="~{design-system :: picker}"></th:block><link rel="stylesheet" href="/incidents.css?v=20261203-stacked-fields"><link rel="stylesheet" href="/host-menu.css?v=20261117-host-actions"><script src="/host-menu.js?v=20261202-sidebar-icons" defer></script><script src="/shell.js?v=20261129-submenu" defer></script><script src="/multi-picker.js?v=20261112-name-filter" defer></script><script src="/incidents.js?v=20261203-bulk-severity" defer></script><th:block th:replace="~{design-system :: filters}"></th:block><th:block th:replace="~{design-system :: layout}"></th:block><th:block th:replace="~{design-system :: dialogStyles}"></th:block><th:block th:replace="~{design-system :: actions}"></th:block><th:block th:replace="~{host-dialog :: resources}"></th:block></head>
 <body class="availability-dashboard"><aside th:replace="~{shell :: sidebar('incidents')}"></aside><div class="app-workspace"><header th:replace="~{shell :: topbar}"></header><main class="page-content availability-page incidents-page app-surface-adaptive" th:attr="data-time-zone=${timeZone},data-can-update=${isAdmin == true}">
 <div class="availability-heading"><div><p class="eyebrow">ZABBIX</p><h1>Incidentes</h1><p>Incidentes ativos dos hosts monitorados, do mais recente ao mais antigo.</p></div></div>
 <section class="card incidents-filters query-filter-bar" aria-label="Filtros de incidentes"><form class="query-filter-row" id="incident-filters" method="get" action="/incidentes">
@@ -28,34 +28,33 @@
 <p id="incident-bulk-result" role="status" tabindex="-1" hidden></p>
 </section><noscript>Ative o JavaScript para consultar os incidentes.</noscript>
 </main></div>
-<dialog th:replace="~{design-system :: modalDialog('incident-bulk-dialog', 'incident-bulk-title', 'incident-bulk-count', ~{incidents :: bulkContent}, 'app-modal-adaptive app-modal-content-height')}">
-<th:block th:fragment="bulkContent">
-  <form id="incident-bulk-form" class="connection-form form-dialog-frame">
-    <header th:replace="~{design-system :: modalHeader('incident-bulk-title', 'Atualização em massa', null, null, 'refresh', 'incident-bulk-close', 'Fechar modal')}"></header>
-    <div class="form-dialog-content">
-      <p id="incident-bulk-count"></p>
-      <fieldset id="incident-bulk-fields" class="incident-bulk-fields">
-        <legend class="sr-only">Alterações dos incidentes selecionados</legend>
-        <label for="incident-bulk-message">Mensagem</label>
-        <textarea id="incident-bulk-message" maxlength="1800" rows="4"></textarea>
-        <label for="incident-bulk-change-severity">Mudar severidade</label>
-        <div class="incident-bulk-severity-row">
-          <input id="incident-bulk-change-severity" type="checkbox">
-          <div th:replace="~{incidents :: severityOptions('incident-bulk')}"></div>
+<dialog th:replace="~{design-system :: standardModal('incident-bulk-dialog', 'incident-bulk-form', 'Atualização em massa',
+    '', 'incident-bulk-close', null, ~{}, null, ~{incidents :: bulkBody}, null, ~{incidents :: bulkActions})}">
+  <th:block th:fragment="bulkBody">
+    <fieldset id="incident-bulk-fields" class="modal-form-sections">
+      <legend class="sr-only">Alterações dos incidentes selecionados</legend>
+      <section th:replace="~{incidents :: messageSection('incident-bulk-message', 'Registre uma observação para os incidentes selecionados...')}"></section>
+      <section>
+        <h3 class="modal-section-title">Severidade</h3>
+        <div class="modal-check-options">
+          <label><input id="incident-bulk-change-severity" type="checkbox">Mudar severidade</label>
         </div>
-        <label for="incident-bulk-ack">Reconhecer</label>
-        <input id="incident-bulk-ack" type="checkbox">
-        <label for="incident-bulk-unack">Desconhecer</label>
-        <input id="incident-bulk-unack" type="checkbox">
-      </fieldset>
-      <p id="incident-bulk-progress" role="status"></p>
-    </div>
-    <footer class="form-dialog-footer settings-actions">
-      <button id="incident-bulk-cancel" type="button" class="system-button">Cancelar</button>
-      <button id="incident-bulk-save" type="submit" class="system-button system-button-primary" disabled>Atualizar</button>
-    </footer>
-  </form>
-</th:block>
+        <div th:replace="~{incidents :: severityOptions('incident-bulk')}"></div>
+      </section>
+      <section>
+        <h3 class="modal-section-title">Ações</h3>
+        <div class="modal-check-options">
+          <label><input id="incident-bulk-ack" type="checkbox">Reconhecer incidente</label>
+          <label><input id="incident-bulk-unack" type="checkbox">Desconhecer incidente</label>
+        </div>
+      </section>
+    </fieldset>
+    <p id="incident-bulk-progress" role="status"></p>
+  </th:block>
+  <th:block th:fragment="bulkActions">
+    <button th:replace="~{design-system :: modalButton('incident-bulk-cancel', null, 'Cancelar', 'close', false, false)}"></button>
+    <button th:replace="~{design-system :: modalButton('incident-bulk-save', null, 'Atualizar', 'check', true, true)}"></button>
+  </th:block>
 </dialog>
 <dialog th:replace="~{design-system :: standardModal('incident-dialog', 'incident-update-form', 'Atualizar incidente',
     'Revise os dados, o histórico e as ações disponíveis para este evento.', 'incident-dialog-close',
@@ -93,13 +92,9 @@
           <div th:replace="~{design-system :: dataTableRegion('Histórico do incidente', ~{incidents :: historySections}, 'hosts-table incident-history-table', 'incident-history-scroll', 'incident-history-scroll', true)}"><th:block th:fragment="historySections"><colgroup><col style="width:42px"><col style="width:98px"><col style="width:18%"><col></colgroup><thead><tr><th scope="col" data-sort-disabled><span class="sr-only">Detalhes</span></th><th scope="col">Data</th><th scope="col">Usuário</th><th scope="col">Mensagem</th></tr></thead><tbody id="incident-history"></tbody></th:block></div><nav th:replace="~{design-system :: tablePagination('Paginação das atualizações do incidente', 'incident-history-pagination', 'registros', 'incident-history', 50)}"></nav>
       </section>
       <div id="incident-panel-update" role="tabpanel" aria-labelledby="incident-tab-update" hidden>
-        <fieldset id="incident-update-fields" disabled>
+        <fieldset id="incident-update-fields" class="modal-form-sections" disabled>
           <legend class="sr-only">Atualização do incidente</legend>
-          <section>
-            <h3 class="modal-section-title" id="incident-message-title">Mensagem</h3>
-            <textarea id="incident-message" rows="6" maxlength="1800" aria-labelledby="incident-message-title" aria-describedby="incident-message-count" placeholder="Registre uma observação sobre este incidente..."></textarea>
-            <span id="incident-message-count" class="incident-character-count">0 / 1.800</span>
-          </section>
+          <section th:replace="~{incidents :: messageSection('incident-message', 'Registre uma observação sobre este incidente...')}"></section>
           <section>
             <h3 class="modal-section-title">Severidade</h3>
             <div th:replace="~{incidents :: severityOptions('incident-update')}"></div>
@@ -131,6 +126,12 @@
 </section></div>
 <th:block th:replace="~{host-dialog :: dialogs}"></th:block>
 <template th:remove="all">
+  <section th:fragment="messageSection(fieldId, hint)">
+    <h3 class="modal-section-title" th:id="|${fieldId}-title|">Mensagem</h3>
+    <textarea th:id="${fieldId}" rows="6" maxlength="1800" th:placeholder="${hint}"
+              th:attr="aria-labelledby=|${fieldId}-title|,aria-describedby=|${fieldId}-count|"></textarea>
+    <span th:id="|${fieldId}-count|" class="incident-character-count">0 / 1.800</span>
+  </section>
   <div th:fragment="severityOptions(prefix)" class="query-filter-segmented query-filter-segmented-options incident-severity-options-control" role="radiogroup" aria-label="Severidade">
     <label th:each="label, state : ${severities}" th:attr="data-severity=${state.index}">
       <input type="radio" th:name="|${prefix}-severity|" th:id="|${prefix}-severity-${state.index}|" th:value="${state.index}" disabled>

@@ -55,39 +55,8 @@
 .incidents-page #incident-range { margin:0; color:var(--muted); }
 #incident-pagination { margin-top:4px; }
 #incident-pagination .system-pagination-status { display:none; }
-.incident-bulk-fields {
-  display:grid;
-  grid-template-columns:max-content minmax(0,1fr);
-  align-items:center;
-  gap:16px;
-  min-inline-size:0;
-  margin:0;
-  padding:0;
-  border:0;
-}
-.incident-bulk-fields label[for="incident-bulk-message"] { align-self:start; }
-#incident-bulk-message { margin:0 0 12px; }
-.incident-bulk-severity-row {
-  display:grid;
-  grid-template-columns:max-content minmax(0,1fr);
-  align-items:center;
-  gap:8px;
-}
-.incident-bulk-fields input[type=checkbox] { justify-self:start; margin:0; accent-color:var(--cyan); }
-.incident-severity-options-control {
-  --button-height:28px;
-  justify-self:start;
-  max-inline-size:100%;
-  font-size:12px;
-}
-.incident-severity-options-control label > span { padding:6px clamp(8px, 1vw, 12px); }
-@media (max-width:720px) {
-  .incident-bulk-severity-row { display:contents; }
-  .incident-severity-options-control { grid-column:1 / -1; }
-}
 .incident-severity-options-control label { --severity:#a6afba; --segment-selected-bg:color-mix(in srgb, var(--severity) 54%, #000); }
 .incident-severity-options-control label[data-severity="4"] { --severity:color-mix(in srgb, #ff794f 36%, #ff5364); }
-#incident-bulk-count { margin:0 0 16px; color:var(--muted); }
 #incident-bulk-progress:empty { display:none; }
 
 @media (max-width:1000px) {
@@ -206,16 +175,16 @@
 .incident-history-message-line { margin-top:4px; }
 .incident-history-message, .incident-history-full-message { white-space:pre-wrap; overflow-wrap:anywhere; }
 
-#incident-update-fields { display:grid; gap:var(--modal-section-gap); min-width:0; margin:0; padding:0; border:0; }
 .incident-character-count { display:block; margin-top:6px; text-align:right; font-size:12px; color:var(--muted); }
-#incident-dialog .incident-severity-options-control {
+.standard-modal .incident-severity-options-control {
   width:fit-content;
+  max-width:100%;
   --button-height:40px;
   border-color:var(--border-strong);
 }
-#incident-dialog .incident-severity-options-control label > span { padding-inline:clamp(8px, 1.8vw, 19px); }
-#incident-update-fields > section:last-child { margin-top:4px; }
-#incident-dialog .incident-severity-options-control input:checked + span { background:var(--segment-selected-bg); color:#fff; }
+.standard-modal .incident-severity-options-control label > span { padding-inline:clamp(8px, 1.8vw, 19px); }
+.modal-check-options + .incident-severity-options-control { margin-top:10px; }
+.standard-modal .incident-severity-options-control input:checked + span { background:var(--segment-selected-bg); color:#fff; }
 #incident-close-option { position:relative; }
 #incident-close-option input:disabled { pointer-events:none; }
 #incident-close-help {
@@ -236,23 +205,23 @@
 #incident-close-option:is(:hover,:focus-visible) #incident-close-help:not(:empty) { display:block; }
 
 @media(prefers-color-scheme:dark) {
-  #incident-dialog .incident-severity-options-control {
+  .standard-modal .incident-severity-options-control {
     border-color:var(--modal-control-border);
     border-radius:8px;
     background:var(--modal-bg);
     padding:1px;
   }
-  #incident-dialog .incident-severity-options-control label[data-severity="2"] {
+  .standard-modal .incident-severity-options-control label[data-severity="2"] {
     --segment-selected-bg:#8a6900;
   }
-  #incident-dialog .incident-severity-options-control input:checked + span {
+  .standard-modal .incident-severity-options-control input:checked + span {
     border-radius:6px;
     box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--severity) 65%, transparent);
   }
 }
 @media(prefers-color-scheme:dark) and (min-width:541px) {
-  #incident-dialog .incident-severity-options-control label + label { border-inline-start:0; }
-  #incident-dialog .incident-severity-options-control label:not(:has(input:checked)):not(:last-child):not(:has(+ label input:checked))::after {
+  .standard-modal .incident-severity-options-control label + label { border-inline-start:0; }
+  .standard-modal .incident-severity-options-control label:not(:has(input:checked)):not(:last-child):not(:has(+ label input:checked))::after {
     content:'';
     position:absolute;
     inset:25% 0 25% auto;

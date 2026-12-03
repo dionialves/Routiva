@@ -478,10 +478,14 @@
   function setUpdateSeverity(level) {
     updateSeverityOptions.forEach((option, index) => { option.checked = index === level; });
   }
+  function updateMessageCount(message) {
+    const limit = message.maxLength > 0 ? message.maxLength : 1800;
+    $(message.id + '-count').textContent = `${message.value.length.toLocaleString('pt-BR')} / ${limit.toLocaleString('pt-BR')}`;
+    return limit;
+  }
   function updateSaveState() {
     const message = $('incident-message');
-    const limit = message.maxLength > 0 ? message.maxLength : 1800;
-    $('incident-message-count').textContent = `${message.value.length.toLocaleString('pt-BR')} / ${limit.toLocaleString('pt-BR')}`;
+    const limit = updateMessageCount(message);
     const valid = message.value.trim().length > 0 || changedSeverity() !== null
       || $('incident-recognize').checked
       || ($('incident-close').checked && canCloseIncident());
@@ -861,12 +865,13 @@
     return !!(message || severity !== null || acknowledge || unacknowledge);
   }
   function updateBulkSave() {
+    updateMessageCount($('incident-bulk-message'));
     bulkSave.disabled = bulkSaving || !hasChanges(bulkChanges());
   }
   function updateBulkSeverityOptions() {
     for (const option of bulkSeverityOptions) {
       option.disabled = !bulkChangeSeverity.checked;
-      if (option.disabled) option.checked = false;
+      option.checked = bulkChangeSeverity.checked && option === bulkSeverityOptions[0];
     }
     updateBulkSave();
   }
@@ -883,7 +888,7 @@
     if (bulkOpen.disabled || !snapshot) return;
     bulkRows = snapshot.rows.filter(row => selection.has(row.eventId));
     bulkForm.reset();
-    $('incident-bulk-count').textContent = bulkRows.length === 1
+    $('incident-bulk-dialog-subtitle').textContent = bulkRows.length === 1
       ? '1 incidente selecionado' : `${bulkRows.length} incidentes selecionados`;
     $('incident-bulk-progress').textContent = '';
     updateBulkSeverityOptions();

@@ -25,7 +25,7 @@ async function surface(respond, options = {}) {
     closest() { return this; }
     querySelector() { return this.p ||= new Element(); }
   }
-  const elements = new Proxy({}, { get: (obj, id) => obj[id] ||= new Element() });
+  const elements = new Proxy({}, { get: (obj, id) => obj[id] ||= Object.assign(new Element(), { id }) });
   elements['incident-pagination'] = pager('incidentes');
   elements['incident-trigger-pagination'] = pager();
   const sortHandlers = new Map();
@@ -360,6 +360,8 @@ test('confirms a bulk update, reports uncertain events and refreshes once', asyn
   all.checked = true; all.emit('change');
   ui.elements['incident-bulk-open'].emit('click');
   ui.elements['incident-bulk-message'].value = 'Investigando';
+  ui.elements['incident-bulk-form'].emit('input');
+  assert.equal(ui.elements['incident-bulk-message-count'].textContent, '12 / 1.800');
   const submit = () => ui.elements['incident-bulk-form'].listeners.submit({ preventDefault() {} });
   await submit();
   assert.equal(updates.length, 0);
@@ -389,13 +391,14 @@ test('bulk dialog gates severity changes and sends only the selected acknowledge
   assert.equal(el('severity-0').disabled, true);
   el('change-severity').checked = true; el('change-severity').emit('change');
   assert.equal(el('severity-0').disabled, false);
-  assert.equal(el('save').disabled, true);
-  el('severity-0').checked = true; el('form').emit('change');
+  assert.equal(el('severity-0').checked, true);
   assert.equal(el('save').disabled, false);
   el('change-severity').checked = false; el('change-severity').emit('change');
   assert.equal(el('severity-0').checked, false);
   assert.equal(el('save').disabled, true);
   el('change-severity').checked = true; el('change-severity').emit('change');
+  assert.equal(el('severity-0').checked, true);
+  el('severity-0').checked = false;
   el('severity-5').checked = true;
   el('ack').checked = true; el('ack').emit('change');
   el('unack').checked = true; el('unack').emit('change');
