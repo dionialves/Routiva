@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
 <head>
-  <th:block th:replace="~{shell :: security}"></th:block><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Incidentes • TraceOne</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><th:block th:replace="~{design-system :: base}"></th:block><link rel="stylesheet" href="/availability.css?v=20261127-table-states"><th:block th:replace="~{design-system :: picker}"></th:block><link rel="stylesheet" href="/incidents.css?v=20261203-trigger-standard-rows"><link rel="stylesheet" href="/host-menu.css?v=20261117-host-actions"><script src="/host-menu.js?v=20261202-sidebar-icons" defer></script><script src="/shell.js?v=20261129-submenu" defer></script><script src="/multi-picker.js?v=20261112-name-filter" defer></script><script src="/incidents.js?v=20261203-summary-expression" defer></script><th:block th:replace="~{design-system :: filters}"></th:block><th:block th:replace="~{design-system :: layout}"></th:block><th:block th:replace="~{design-system :: dialogStyles}"></th:block><th:block th:replace="~{design-system :: actions}"></th:block><th:block th:replace="~{host-dialog :: resources}"></th:block></head>
+  <th:block th:replace="~{shell :: security}"></th:block><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Incidentes • TraceOne</title><link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><th:block th:replace="~{design-system :: base}"></th:block><link rel="stylesheet" href="/availability.css?v=20261127-table-states"><th:block th:replace="~{design-system :: picker}"></th:block><link rel="stylesheet" href="/incidents.css?v=20261203-standard-modal"><link rel="stylesheet" href="/host-menu.css?v=20261117-host-actions"><script src="/host-menu.js?v=20261202-sidebar-icons" defer></script><script src="/shell.js?v=20261129-submenu" defer></script><script src="/multi-picker.js?v=20261112-name-filter" defer></script><script src="/incidents.js?v=20261203-summary-expression" defer></script><th:block th:replace="~{design-system :: filters}"></th:block><th:block th:replace="~{design-system :: layout}"></th:block><th:block th:replace="~{design-system :: dialogStyles}"></th:block><th:block th:replace="~{design-system :: actions}"></th:block><th:block th:replace="~{host-dialog :: resources}"></th:block></head>
 <body class="availability-dashboard"><aside th:replace="~{shell :: sidebar('incidents')}"></aside><div class="app-workspace"><header th:replace="~{shell :: topbar}"></header><main class="page-content availability-page incidents-page app-surface-adaptive" th:attr="data-time-zone=${timeZone},data-can-update=${isAdmin == true}">
 <div class="availability-heading"><div><p class="eyebrow">ZABBIX</p><h1>Incidentes</h1><p>Incidentes ativos dos hosts monitorados, do mais recente ao mais antigo.</p></div></div>
 <section class="card incidents-filters query-filter-bar" aria-label="Filtros de incidentes"><form class="query-filter-row" id="incident-filters" method="get" action="/incidentes">
@@ -57,16 +57,17 @@
   </form>
 </th:block>
 </dialog>
-<dialog th:replace="~{design-system :: modalDialog('incident-dialog', 'incident-dialog-title', 'incident-dialog-subtitle', ~{incidents :: incident-dialog-content}, 'app-modal-adaptive')}"><th:block th:fragment="incident-dialog-content">
-  <form id="incident-update-form" class="connection-form form-dialog-frame">
-    <header th:replace="~{design-system :: modalHeader('incident-dialog-title', 'Atualizar incidente', 'incident-dialog-subtitle', 'Revise os dados, o histórico e as ações disponíveis para este evento.', null, 'incident-dialog-close', 'Fechar modal')}"></header>
-    <nav class="incident-tabs analysis-tabs" role="tablist" aria-label="Informações do incidente">
-      <button type="button" role="tab" id="incident-tab-summary" aria-controls="incident-panel-summary" aria-selected="true" tabindex="0">Resumo</button>
-      <button type="button" role="tab" id="incident-tab-trigger" aria-controls="incident-panel-trigger" aria-selected="false" tabindex="-1">Histórico da trigger</button>
-      <button type="button" role="tab" id="incident-tab-messages" aria-controls="incident-panel-messages" aria-selected="false" tabindex="-1">Mensagens</button>
-      <button type="button" role="tab" id="incident-tab-update" aria-controls="incident-panel-update" aria-selected="false" tabindex="-1">Atualização</button>
-    </nav>
-    <div id="incident-modal-scroll" class="incident-modal-scroll form-dialog-content">
+<dialog th:replace="~{design-system :: standardModal('incident-dialog', 'incident-update-form', 'Atualizar incidente',
+    'Revise os dados, o histórico e as ações disponíveis para este evento.', 'incident-dialog-close',
+    'Informações do incidente', ~{incidents :: updateTabs}, 'incident-modal-scroll', ~{incidents :: updateBody},
+    'incident-update-error', ~{incidents :: updateActions})}">
+  <th:block th:fragment="updateTabs">
+    <button th:replace="~{design-system :: modalTab('incident-tab-summary', 'incident-panel-summary', 'Resumo', true)}"></button>
+    <button th:replace="~{design-system :: modalTab('incident-tab-trigger', 'incident-panel-trigger', 'Histórico da trigger', false)}"></button>
+    <button th:replace="~{design-system :: modalTab('incident-tab-messages', 'incident-panel-messages', 'Mensagens', false)}"></button>
+    <button th:replace="~{design-system :: modalTab('incident-tab-update', 'incident-panel-update', 'Atualização', false)}"></button>
+  </th:block>
+  <th:block th:fragment="updateBody">
     <section class="incident-modal-summary" aria-label="Identificação do incidente">
       <div class="incident-modal-identity"><span id="incident-status-badge" data-state="loading">Consultando…</span><span id="incident-dialog-severity"></span><span id="incident-dialog-host"></span></div>
     </section>
@@ -74,7 +75,7 @@
       <section id="incident-panel-summary" role="tabpanel" aria-labelledby="incident-tab-summary" class="incident-summary">
         <h3 id="incident-dialog-name" class="incident-event-name"></h3>
         <section aria-labelledby="incident-operational-title">
-          <h4 id="incident-operational-title" class="incident-section-title">Contexto operacional</h4>
+          <h4 id="incident-operational-title" class="modal-section-title">Contexto operacional</h4>
           <dl class="incident-properties">
             <dt>Última leitura do item</dt><dd id="incident-latest-value" class="incident-latest-reading">—</dd>
             <dt>Última coleta</dt><dd id="incident-latest-collection">—</dd>
@@ -83,29 +84,29 @@
           </dl>
         </section>
         <section aria-labelledby="incident-event-title">
-          <h4 id="incident-event-title" class="incident-section-title">Informações do evento</h4>
+          <h4 id="incident-event-title" class="modal-section-title">Informações do evento</h4>
           <dl id="incident-event-properties" class="incident-properties"></dl>
         </section>
       </section>
 <section id="incident-panel-trigger" role="tabpanel" aria-labelledby="incident-tab-trigger" hidden><p class="note">Últimos 20 eventos desta trigger para este host</p><button id="incident-trigger-retry" type="button" class="system-button" hidden>Tentar novamente</button><div th:replace="~{design-system :: dataTableRegion('Histórico da trigger', ~{incidents :: triggerSections}, 'hosts-table incident-trigger-table', '', 'incident-trigger-scroll', false)}"><th:block th:fragment="triggerSections"><thead><tr><th scope="col">Início</th><th scope="col">Recuperação</th><th scope="col">Status</th><th scope="col">Idade</th><th scope="col">Duração</th><th scope="col">Reconhecido</th><th scope="col" class="incident-observations" title="Comentários desta ativação">OBS.</th></tr></thead><tbody id="incident-trigger-rows"></tbody></th:block></div><nav th:replace="~{design-system :: tablePagination('Paginação do histórico da trigger', 'incident-trigger-pagination', 'registros', 'incident-trigger-rows', null)}"></nav></section>
-      <section id="incident-panel-messages" role="tabpanel" aria-labelledby="incident-tab-messages" hidden><h3 class="incident-section-title">Histórico de atualizações</h3>
+      <section id="incident-panel-messages" role="tabpanel" aria-labelledby="incident-tab-messages" hidden><h3 class="modal-section-title">Histórico de atualizações</h3>
           <div th:replace="~{design-system :: dataTableRegion('Histórico do incidente', ~{incidents :: historySections}, 'hosts-table incident-history-table', 'incident-history-scroll', 'incident-history-scroll', true)}"><th:block th:fragment="historySections"><colgroup><col style="width:42px"><col style="width:98px"><col style="width:18%"><col></colgroup><thead><tr><th scope="col" data-sort-disabled><span class="sr-only">Detalhes</span></th><th scope="col">Data</th><th scope="col">Usuário</th><th scope="col">Mensagem</th></tr></thead><tbody id="incident-history"></tbody></th:block></div><nav th:replace="~{design-system :: tablePagination('Paginação das atualizações do incidente', 'incident-history-pagination', 'registros', 'incident-history', 50)}"></nav>
       </section>
       <div id="incident-panel-update" role="tabpanel" aria-labelledby="incident-tab-update" hidden>
         <fieldset id="incident-update-fields" disabled>
           <legend class="sr-only">Atualização do incidente</legend>
           <section>
-            <h3 class="incident-section-title" id="incident-message-title">Mensagem</h3>
+            <h3 class="modal-section-title" id="incident-message-title">Mensagem</h3>
             <textarea id="incident-message" rows="6" maxlength="1800" aria-labelledby="incident-message-title" aria-describedby="incident-message-count" placeholder="Registre uma observação sobre este incidente..."></textarea>
             <span id="incident-message-count" class="incident-character-count">0 / 1.800</span>
           </section>
           <section>
-            <h3 class="incident-section-title">Severidade</h3>
+            <h3 class="modal-section-title">Severidade</h3>
             <div th:replace="~{incidents :: severityOptions('incident-update')}"></div>
           </section>
           <section>
-            <h3 class="incident-section-title">Ações</h3>
-            <div class="incident-actions-panel">
+            <h3 class="modal-section-title">Ações</h3>
+            <div class="modal-check-options">
               <label><input id="incident-recognize" type="checkbox"><span id="incident-recognize-label">Reconhecer incidente</span></label>
               <label id="incident-close-option">
                 <input id="incident-close" type="checkbox" aria-labelledby="incident-close-label">
@@ -116,14 +117,12 @@
           </section>
         </fieldset>
       </div>
-    </div>
-    <p id="incident-update-error" role="alert"></p>
-    <footer class="form-dialog-footer settings-actions">
-      <button id="incident-dialog-cancel" type="button" class="system-button"><svg th:replace="~{shell :: icon('close')}"></svg>Cancelar</button>
-      <button id="incident-update-save" type="submit" class="system-button system-button-primary" disabled><svg th:replace="~{shell :: icon('check')}"></svg><span id="incident-update-save-label">Atualizar incidente</span></button>
-    </footer>
-  </form>
-</th:block></dialog>
+  </th:block>
+  <th:block th:fragment="updateActions">
+    <button th:replace="~{design-system :: modalButton('incident-dialog-cancel', null, 'Cancelar', 'close', false, false)}"></button>
+    <button th:replace="~{design-system :: modalButton('incident-update-save', 'incident-update-save-label', 'Atualizar incidente', 'check', true, true)}"></button>
+  </th:block>
+</dialog>
 <div id="incident-comments-host"><section id="incident-comments-tooltip" class="incident-comments-tooltip" popover="manual" role="tooltip" aria-label="Comentários do incidente" hidden>
 
   <div id="incident-comments-table" class="incident-comments-scroll" tabindex="0" role="region" aria-label="Comentários registrados" hidden>

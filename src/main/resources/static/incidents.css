@@ -144,39 +144,6 @@
 .incidents-page .incidents-table .incident-message-button:hover { color:var(--focus); }
 .incident-message-button svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.7; }
 .incident-message-button:focus-visible { outline:2px solid var(--cyan); outline-offset:4px; }
-/* Incident editor: isolated from page filters and other dialogs. */
-#incident-dialog.form-dialog.app-modal {
-  height:min(700px, 90dvh);
-  border-color:var(--incident-control-border, var(--border-strong));
-}
-#incident-dialog {
-  --incident-dialog-inset:24px;
-  --incident-content-inset:10px;
-  --incident-section-gap:24px;
-  --data-table-header-background:var(--surface-bg);
-}
-#incident-dialog .form-dialog-header {
-  padding:20px var(--incident-dialog-inset) 14px;
-  border-bottom:0;
-}
-#incident-dialog .incident-tabs { margin:0 var(--incident-dialog-inset); }
-#incident-dialog .incident-tabs [aria-selected=true] { border-bottom-color:transparent; box-shadow:none; }
-#incident-dialog .incident-tabs [aria-selected=true]::after { content:none; }
-#incident-dialog .incident-modal-scroll {
-  display:flex;
-  flex-direction:column;
-  gap:28px;
-  padding:16px var(--incident-dialog-inset) 32px;
-  overflow-x:hidden;
-}
-#incident-dialog .form-dialog-footer {
-  margin-inline:var(--incident-dialog-inset);
-  padding:18px 0 24px;
-  gap:14px;
-  border-top-color:var(--incident-control-border, var(--border-strong));
-  background:var(--modal-bg, var(--equipment-modal-bg));
-}
-#incident-dialog .form-dialog-footer .system-button { --button-radius:8px; }
 #incident-dialog .incident-modal-summary, #incident-dialog .incident-modal-status { flex-shrink:0; }
 .incident-modal-identity { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 16px; }
 .incident-modal-identity > span { min-width:0; font-size:12px; font-weight:600; overflow-wrap:anywhere; }
@@ -189,14 +156,10 @@
 #incident-dialog .incident-modal-status:has(> p:empty):not(:has(> button:not([hidden]))) { display:none; }
 #incident-dialog .incident-modal-status p { margin:0; }
 #incident-dialog .note, #incident-dialog .incident-modal-status { color:var(--muted); font-size:13px; }
-#incident-update-error { margin:0 var(--incident-dialog-inset) 12px; color:var(--error); font-size:13px; overflow-wrap:anywhere; }
-
-#incident-dialog [role=tabpanel] { margin-inline:var(--incident-content-inset); min-width:0; }
-#incident-dialog .incident-section-title { margin:0 0 12px; font-size:17px; font-weight:600; line-height:1.25; }
-#incident-dialog .incident-modal-scroll:has(#incident-panel-summary:not([hidden])) { gap:var(--incident-section-gap); }
+#incident-dialog .form-dialog-content:has(#incident-panel-summary:not([hidden])) { gap:var(--modal-section-gap); }
 .incident-summary { display:grid; gap:28px; }
 .incident-event-name { margin:0 0 -4px; font-size:22px; font-weight:600; line-height:1.25; overflow-wrap:anywhere; }
-#incident-dialog .incident-summary .incident-section-title { margin-bottom:16px; }
+#incident-dialog .incident-summary .modal-section-title { margin-bottom:16px; }
 .incident-properties {
   display:grid;
   grid-template-columns:minmax(0,26%) minmax(0,1fr);
@@ -218,7 +181,7 @@
 #incident-dialog :is(#incident-trigger-scroll, #incident-history-scroll) {
   max-height:min(440px,55dvh);
   background:var(--panel-bg);
-  border-color:var(--incident-control-border, var(--border-strong));
+  border-color:var(--modal-control-border, var(--border-strong));
 }
 #incident-dialog .incident-trigger-table { table-layout:fixed; --data-table-min-width:760px; font-variant-numeric:tabular-nums; }
 #incident-dialog .incident-trigger-table :is(th,td) { padding-inline:10px; }
@@ -243,13 +206,7 @@
 .incident-history-message-line { margin-top:4px; }
 .incident-history-message, .incident-history-full-message { white-space:pre-wrap; overflow-wrap:anywhere; }
 
-#incident-update-fields { display:grid; gap:var(--incident-section-gap); min-width:0; margin:0; padding:0; border:0; }
-#incident-update-fields textarea {
-  display:block;
-  height:146px;
-  padding:14px;
-  border-color:var(--border-strong);
-}
+#incident-update-fields { display:grid; gap:var(--modal-section-gap); min-width:0; margin:0; padding:0; border:0; }
 .incident-character-count { display:block; margin-top:6px; text-align:right; font-size:12px; color:var(--muted); }
 #incident-dialog .incident-severity-options-control {
   width:fit-content;
@@ -259,16 +216,6 @@
 #incident-dialog .incident-severity-options-control label > span { padding-inline:clamp(8px, 1.8vw, 19px); }
 #incident-update-fields > section:last-child { margin-top:4px; }
 #incident-dialog .incident-severity-options-control input:checked + span { background:var(--segment-selected-bg); color:#fff; }
-.incident-actions-panel { display:flex; flex-wrap:wrap; gap:12px 32px; }
-#incident-dialog .incident-actions-panel label {
-  display:flex;
-  align-items:center;
-  gap:9px;
-  font-size:13px;
-  white-space:nowrap;
-}
-.incident-actions-panel input { margin:0; accent-color:var(--focus); }
-.incident-actions-panel label:has(input:disabled) { color:var(--disabled-text); cursor:default; }
 #incident-close-option { position:relative; }
 #incident-close-option input:disabled { pointer-events:none; }
 #incident-close-help {
@@ -289,36 +236,8 @@
 #incident-close-option:is(:hover,:focus-visible) #incident-close-help:not(:empty) { display:block; }
 
 @media(prefers-color-scheme:dark) {
-  #incident-dialog {
-    --modal-bg:#0a2d45;
-    --incident-control-border:#48738e;
-    --analysis-tab-border:#416782;
-    --analysis-tab-active:#0a3b52;
-    --analysis-tab-accent:var(--cyan);
-  }
-  #incident-dialog-close {
-    --button-background:#0c3a53;
-    --button-border:#286580;
-  }
-  #incident-dialog-cancel {
-    --button-background:#123951;
-    --button-border:var(--incident-control-border);
-  }
-  #incident-update-save {
-    --button-primary:#0087a8;
-    border-color:var(--cyan) !important;
-  }
-  #incident-update-save:hover:not(:disabled) {
-    background:#00748f !important;
-  }
-  #incident-update-fields textarea {
-    background:color-mix(in srgb, var(--modal-bg) 78%, var(--app-bg));
-    border-color:var(--incident-control-border);
-  }
-  #incident-update-fields textarea::placeholder { color:var(--muted); }
-  #incident-update-fields textarea:focus-visible { border-color:var(--cyan); }
   #incident-dialog .incident-severity-options-control {
-    border-color:var(--incident-control-border);
+    border-color:var(--modal-control-border);
     border-radius:8px;
     background:var(--modal-bg);
     padding:1px;
@@ -341,41 +260,8 @@
     pointer-events:none;
   }
 }
-@media(prefers-color-scheme:dark) and (forced-colors:none) {
-  #incident-dialog .incident-actions-panel input[type=checkbox] {
-    appearance:none;
-    display:grid;
-    place-items:center;
-    border:1px solid #bad3e3;
-    border-radius:4px;
-    background:#143c54;
-  }
-  #incident-dialog .incident-actions-panel input:checked {
-    background:var(--cyan);
-    border-color:var(--cyan);
-  }
-  #incident-dialog .incident-actions-panel input:checked::after {
-    content:'';
-    width:5px;
-    height:9px;
-    border:solid var(--modal-bg);
-    border-width:0 2px 2px 0;
-    transform:translateY(-1px) rotate(45deg);
-  }
-  #incident-dialog .incident-actions-panel input:disabled { opacity:.58; }
-}
-@media(prefers-color-scheme:light) {
-  #incident-dialog {
-    --incident-severity-weight:45%;
-    --analysis-tab-bg:var(--surface-bg);
-    --analysis-tab-border:var(--border-strong);
-    --analysis-tab-accent:var(--focus);
-    --analysis-tab-hover:var(--panel-bg);
-    --analysis-tab-active:color-mix(in srgb,var(--focus) 10%,var(--panel-bg));
-  }
-}
 @media(max-width:700px) {
-  #incident-dialog { --incident-dialog-inset:16px; --incident-content-inset:4px; }
+
   .incident-summary .incident-properties { grid-template-columns:minmax(0,36%) minmax(0,1fr); }
 }
 
@@ -396,3 +282,8 @@
 #incident-dialog .incident-message-button:hover { color:var(--focus); }
 #incident-dialog .incident-message-button svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 #incident-dialog .incident-message-button:focus-visible { outline:2px solid var(--cyan); outline-offset:4px; }
+
+#incident-dialog { --data-table-header-background:var(--surface-bg); }
+@media(prefers-color-scheme:light) {
+  #incident-dialog { --incident-severity-weight:45%; }
+}
