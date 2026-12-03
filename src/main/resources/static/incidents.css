@@ -14,8 +14,8 @@
 #incident-warning,#incident-error { font-size:13px; padding:12px; margin-bottom:14px; border-radius:5px; background:color-mix(in srgb,var(--warning) 12%,transparent); color:var(--warning); }
 #incident-retry { padding:4px 8px; background:transparent; color:inherit; border:1px solid #796230; }
 .incidents-table { table-layout:fixed; --data-table-min-width:960px; }
-.incidents-page .incidents-table th:nth-child(8),
-.incidents-page .incidents-table td:nth-child(8) { text-align:right; white-space:nowrap; }
+.incidents-page .incidents-table th:nth-child(7),
+.incidents-page .incidents-table td:nth-child(7) { text-align:right; white-space:nowrap; }
 .incidents-table tbody tr { --severity:var(--muted); transition:background .15s; }
 .incidents-table tbody tr:last-child td { border-bottom:0; }
 :is(.incidents-table tr, .incident-severity-options-control label)[data-severity="1"] { --severity:#62b6ff; }
@@ -34,10 +34,9 @@
 .incidents-page .incidents-table th { padding:8px 10px; }
 .incidents-table :is(th, td):first-child:not([colspan]) { text-align:center; }
 .incidents-table input[type=checkbox] { accent-color:var(--cyan); margin:0; vertical-align:middle; }
-.incident-host-list, .incident-ip-list { display:flex; gap:6px; min-width:0; }
-.incident-host-list > :not(:last-child)::after,
-.incident-ip-list > :not(:last-child)::after { content:','; }
-.incident-host-list > *, .incident-ip-list > * { flex:0 1 auto; }
+.incident-host-list { display:flex; gap:6px; min-width:0; }
+.incident-host-list > :not(:last-child)::after { content:','; }
+.incident-host-list > * { flex:0 1 auto; }
 .incidents-table :is(.incident-host-link, .incident-link) { color:var(--data-table-link-color); }
 .incidents-page .incidents-filters .query-filter-row {
   display:grid;
@@ -80,9 +79,8 @@
     color:color-mix(in srgb, var(--severity) 40%, var(--text));
   }
 }
-.incident-host,.incident-ip { min-width:0; line-height:20px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.incident-host { min-width:0; line-height:20px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .incident-host { font-weight:600; }
-.incident-ip { color:var(--muted); font-variant-numeric:tabular-nums; }
 .incident-description-cell { white-space:nowrap; }
 .incident-description { display:inline-block; max-width:100%; vertical-align:middle; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .incident-duration { display:inline-flex; align-items:center; gap:4px; font-size:12px; }
@@ -99,10 +97,13 @@
 .incidents-filters .incident-severity-options input { width:16px; height:16px; padding:0; flex-shrink:0; accent-color:#00b9c8; }
 
 
-.incident-acknowledged { display:inline-flex; align-items:center; justify-content:center; border-radius:20px; padding:1px 7px; background:color-mix(in srgb,var(--success) 16%,transparent); color:var(--success); font-size:12px; font-weight:600; white-space:nowrap; }
+.incident-acknowledged { color:var(--success); }
 
-.incidents-page .incidents-table .incident-period td { padding:8px 8px 0; border:0; height:auto; text-align:left; }
-.incident-period-heading { display:flex; width:100%; padding:6px 10px; border:1px solid var(--border); border-radius:5px; background:var(--surface-bg); color:var(--text); justify-content:flex-start; text-align:left; font:inherit; gap:9px; }
+.incidents-page .incidents-table .incident-period td { padding:0; border:0; height:auto; text-align:left; }
+.incidents-page .incident-period-heading { display:flex; width:100%; box-sizing:border-box; padding:6px 10px; border:0; border-radius:0; cursor:pointer; background:var(--surface-bg); color:var(--text); justify-content:flex-start; text-align:left; font:inherit; gap:9px; }
+.incident-period-heading::before { content:''; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(-45deg); }
+.incident-period-heading[aria-expanded=true]::before { transform:rotate(45deg); }
+.incidents-page .incident-period-heading:focus-visible { outline-offset:-2px; }
 .incident-period strong { font-size:14px; }
 .incident-period-dates { color:var(--muted); font-size:11px; }
 .incident-period-count { margin-left:auto; color:var(--muted); font-size:11px; }

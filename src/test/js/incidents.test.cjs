@@ -80,18 +80,17 @@ async function surface(respond, options = {}) {
 const row = { eventId: '1', name: '<script>original trigger</script>', severity: 4, severityLabel: 'Alta', timestamp: Date.now() - 87 * 60000, hosts: [{ name: 'Router', ip: '10.0.0.1' }] };
 function response(params) { return { ok: true, json: async () => ({ rows: [row], total: 32, page: Number(params.get('page')), pages: 4, size: 10, updatedAt: Date.now(), warning: '' }) }; }
 
-test('renders nine columns safely and calculates durations locally', async () => {
+test('renders eight columns safely and calculates durations locally', async () => {
   const ui = await surface(response);
   const cells = ui.rows().find(node => node.dataset.severity != null).children;
-  assert.equal(cells.length, 9);
-  assert.equal(cells[8].textContent, "—");
+  assert.equal(cells.length, 8);
+  assert.equal(cells[7].textContent, "—");
   assert.equal(cells[3].children[0].children[0].children[0].textContent, 'Router');
   assert.equal(cells[3].children[0].children[0].children[1].children[0].children[2].href, 'winbox://10.0.0.1');
-  assert.equal(cells[4].children[0].children[0].textContent, '10.0.0.1');
-  assert.equal(cells[7].textContent, 'Não');
-  assert.equal(cells[5].children[0].textContent, row.name);
-  assert.equal(cells[5].children[0].title, row.name);
-  assert.equal(cells[6].children[0].children[1].textContent, '1 h 27 min');
+  assert.equal(cells[6].textContent, 'Não');
+  assert.equal(cells[4].children[0].textContent, row.name);
+  assert.equal(cells[4].children[0].title, row.name);
+  assert.equal(cells[5].children[0].children[1].textContent, '1 h 27 min');
   assert.equal(ui.elements['incident-rows-count'].textContent, '32 encontrados');
   assert.equal(ui.requests[0].get('page'), null);
   ui.intervals[0](); assert.equal(ui.requests.length, 1);
@@ -253,12 +252,12 @@ test('first picker option acts on filtered groups and hosts, or on all options w
   assert.equal(JSON.parse(ui.storage.get('routiva.incidents.filters')).hostId, '1');
 });
 
-test('shows acknowledged incidents in the rightmost column', async () => {
+test('shows acknowledged incidents in the recognition column', async () => {
   const ui = await surface(params => ({ ok: true, json: async () => ({ rows: [{ ...row, acknowledged: true }], total: 1, page: 1, pages: 1, updatedAt: Date.now(), warning: '' }) }));
   const cells = ui.rows().find(node => node.dataset.severity != null).children;
-  assert.equal(cells[7].children[0].textContent, 'Sim');
-  assert.equal(cells[7].children[0].className, 'incident-acknowledged');
-  assert.equal(cells[7].title, 'Incidente reconhecido');
+  assert.equal(cells[6].children[0].textContent, 'Sim');
+  assert.equal(cells[6].children[0].className, 'incident-acknowledged');
+  assert.equal(cells[6].title, 'Incidente reconhecido');
 });
 
 function fixedClock(iso) {
@@ -287,6 +286,13 @@ test('paginates the complete result before grouping, with no extra query on page
   assert.equal(pagination.children[0].textContent, 'Exibindo 1–50 de 101 incidentes');
   assert.deepEqual(counts(), ['30 incidentes', '20 incidentes']);
   assert.equal(incidents(ui).length, 50);
+  const today = headers(ui)[0].children[0].children[0];
+  assert.equal(today.getAttribute('aria-expanded'), 'true');
+  today.emit('click');
+  assert.equal(today.getAttribute('aria-expanded'), 'false');
+  assert.equal(incidents(ui).filter(tr => !tr.hidden).length, 20);
+  today.emit('click');
+  assert.equal(incidents(ui).filter(tr => !tr.hidden).length, 50);
   pagination.children[8].emit('click');
   assert.deepEqual(counts(), ['20 incidentes', '30 incidentes']);
   assert.equal(incidents(ui).length, 50);
@@ -481,12 +487,12 @@ test('incident link opens modal with safely rendered history and date remains pl
     admin: true, api: async () => ({ ok: true, json: async () => details }),
   });
   const cells = ui.rows().find(node => node.dataset.severity != null).children;
-  assert.equal(cells[5].children.length, 1);
-  assert.equal(cells[8].children[0].children[1].textContent, "3");
-  assert.equal(cells[8].children[0].attributes["aria-label"], "Ver 3 mensagens do incidente");
+  assert.equal(cells[4].children.length, 1);
+  assert.equal(cells[7].children[0].children[1].textContent, "3");
+  assert.equal(cells[7].children[0].attributes["aria-label"], "Ver 3 mensagens do incidente");
   assert.equal(cells[1].children.length, 0);
-  assert.equal(cells[5].children[0].className, 'incident-description incident-link');
-  cells[5].children[0].emit('click'); await tick();
+  assert.equal(cells[4].children[0].className, 'incident-description incident-link');
+  cells[4].children[0].emit('click'); await tick();
   assert.equal(ui.elements['incident-dialog'].open, true);
   assert.equal(ui.elements['incident-history'].children[0].children[3].children[0].textContent, '<script>mensagem</script>');
   assert.equal(ui.elements['incident-update-save'].disabled, true);
@@ -496,7 +502,7 @@ test('modal disables manual close and severity without Zabbix write permissions'
   const ui = await surface(response, { admin: true,
     api: async () => ({ ok: true, json: async () => ({ ...details, writable: false }) }),
   });
-  ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click'); await tick();
+  ui.rows().find(node => node.dataset.severity != null).children[4].children[0].emit('click'); await tick();
   assert.equal(ui.elements['incident-close'].disabled, true);
   assert.equal(ui.elements['incident-update-severity-4'].disabled, true);
   assert.equal(ui.elements['incident-update-save'].disabled, true);
@@ -508,7 +514,7 @@ test('uncertain update preserves message and prevents duplicate submission', asy
     if (init.method === 'POST') { posts++; return { ok: false, status: 502 }; }
     return { ok: true, json: async () => details };
   } });
-  ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click'); await tick();
+  ui.rows().find(node => node.dataset.severity != null).children[4].children[0].emit('click'); await tick();
   ui.elements['incident-message'].value = 'Investigando';
   await ui.elements['incident-update-form'].listeners.submit({ preventDefault() {} });
   assert.equal(posts, 1);
@@ -542,7 +548,7 @@ test('only changed severity is sent and confirmed update refreshes the open moda
     if (init.method === 'POST') { sent.push(JSON.parse(init.body)); return { ok: true }; }
     return { ok: true, json: async () => details };
   } });
-  ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click'); await tick();
+  ui.rows().find(node => node.dataset.severity != null).children[4].children[0].emit('click'); await tick();
   assert.equal(ui.elements['incident-update-save'].disabled, true);
   ui.elements['incident-update-severity-4'].checked = false; ui.elements['incident-update-severity-2'].checked = true; ui.elements['incident-update-severity-2'].emit('change');
   assert.equal(ui.elements['incident-update-save'].disabled, false);
@@ -564,7 +570,7 @@ test('history disclosure expands action details and a long message in place', as
   const ui = await surface(response, { api: async url => url.startsWith('/api/incidents/1')
     ? ({ ok: true, json: async () => incidentDetails })
     : response(new URL(url, 'http://localhost').searchParams) });
-  ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click'); await tick();
+  ui.rows().find(node => node.dataset.severity != null).children[4].children[0].emit('click'); await tick();
   const rows = ui.elements['incident-history'].children;
   const disclosure = rows[0].children[0].children[0];
   assert.equal(disclosure.attributes['aria-expanded'], 'false');
@@ -597,7 +603,7 @@ test('Zabbix manual close restriction disables closing while keeping comments av
     if (init.method === 'POST') { sent.push(JSON.parse(init.body)); return { ok: true }; }
     return { ok: true, json: async () => ({ ...details, manualClose: false }) };
   } });
-  ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click'); await tick();
+  ui.rows().find(node => node.dataset.severity != null).children[4].children[0].emit('click'); await tick();
   assert.equal(ui.elements['incident-close'].disabled, true);
   assert.equal(ui.elements['incident-close'].checked, false);
   assert.match(ui.elements['incident-close-help'].textContent, /não permite o fechamento manual/);
@@ -616,7 +622,7 @@ test('closed and closing events explicitly disable the closing checkbox with a r
     const ui = await surface(response, { admin: true,
       api: async () => ({ ok: true, json: async () => ({ ...details, [state]: true }) }),
     });
-    ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click'); await tick();
+    ui.rows().find(node => node.dataset.severity != null).children[4].children[0].emit('click'); await tick();
     assert.equal(ui.elements['incident-close'].disabled, true);
     assert.equal(ui.elements['incident-close'].checked, false);
     assert.equal(ui.elements['incident-update-fields'].disabled, true);
@@ -660,7 +666,7 @@ test('saving an incident waits for a fresh Zabbix list and keeps the modal open'
     if (init.method === 'POST') { updated = true; return { ok: true }; }
     return { ok: true, json: async () => details };
   } });
-  ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click');
+  ui.rows().find(node => node.dataset.severity != null).children[4].children[0].emit('click');
   await tick();
   ui.elements['incident-message'].value = 'Investigando';
   const saving = ui.elements['incident-update-form'].listeners.submit({ preventDefault() {} });
@@ -671,8 +677,8 @@ test('saving an incident waits for a fresh Zabbix list and keeps the modal open'
   await saving;
   assert.equal(ui.elements['incident-dialog'].open, true);
   const cells = ui.rows().find(node => node.dataset.severity != null).children;
-  assert.equal(cells[7].children[0].textContent, 'Sim');
-  assert.equal(cells[8].children[0].children[1].textContent, '1');
+  assert.equal(cells[6].children[0].textContent, 'Sim');
+  assert.equal(cells[7].children[0].children[1].textContent, '1');
 });
 
 
@@ -688,7 +694,7 @@ test('modal preserves pending changes across tabs and paginates cached trigger e
     }
     return { ok: true, json: async () => details };
   } });
-  ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click'); await tick();
+  ui.rows().find(node => node.dataset.severity != null).children[4].children[0].emit('click'); await tick();
   assert.equal(ui.elements['incident-panel-summary'].hidden, false);
   assert.equal(occurrenceRequests, 0);
   ui.elements['incident-tab-update'].emit('click');
@@ -718,7 +724,7 @@ test('trigger history retries a failed request and shows its empty state', async
       : { ok: true, json: async () => [] };
     return { ok: true, json: async () => details };
   } });
-  ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click'); await tick();
+  ui.rows().find(node => node.dataset.severity != null).children[4].children[0].emit('click'); await tick();
   ui.elements['incident-tab-trigger'].emit('click'); await tick();
   assert.equal(ui.elements['incident-trigger-retry'].hidden, false);
   ui.elements['incident-trigger-retry'].emit('click'); await tick();
@@ -735,7 +741,7 @@ test('summary renders event fields, tags and the complete expression as text', a
       latestReading: { value: '0', units: '!dBm', collectedAt: 200000 },
       tags: [{ tag: 'scope', value: 'availability' }] }),
   }) });
-  ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click'); await tick();
+  ui.rows().find(node => node.dataset.severity != null).children[4].children[0].emit('click'); await tick();
   const properties = ui.elements['incident-event-properties'].children;
   assert.deepEqual(properties.filter((_, i) => i % 2 === 0).map(node => node.textContent),
     ['Data de início', 'Severidade', 'Status', 'Reconhecido', 'Dados operacionais do evento', 'Tags']);
@@ -751,7 +757,7 @@ test('summary leaves missing item data unavailable without substituting the even
   const ui = await surface(response, { api: async () => ({ ok: true, json: async () => ({
     ...details, timestamp: 100000, latestReading: null, tags: [],
   }) }) });
-  ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click'); await tick();
+  ui.rows().find(node => node.dataset.severity != null).children[4].children[0].emit('click'); await tick();
   assert.equal(ui.elements['incident-latest-value'].textContent, '—');
   assert.equal(ui.elements['incident-latest-collection'].textContent, '—');
   assert.equal(ui.elements['incident-event-properties'].children.length, 10);
@@ -777,7 +783,7 @@ test('trigger history resets its viewport, formats dates to minutes and separate
     }
     return { ok: true, json: async () => details };
   } });
-  ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click'); await tick();
+  ui.rows().find(node => node.dataset.severity != null).children[4].children[0].emit('click'); await tick();
   const viewport = ui.elements['incident-trigger-scroll'];
   viewport.scrollTop = 200; viewport.scrollLeft = 100;
   ui.elements['incident-modal-scroll'].scrollTop = 100;
@@ -831,7 +837,7 @@ test('latest item reading formats latency, percentages and text without changing
     const ui = await surface(response, { api: async () => ({ ok: true, json: async () => ({
       ...details, latestReading: reading,
     }) }) });
-    ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click'); await tick();
+    ui.rows().find(node => node.dataset.severity != null).children[4].children[0].emit('click'); await tick();
     assert.equal(ui.elements['incident-latest-value'].textContent, expected);
     assert.equal(JSON.stringify(reading), original);
   }
@@ -854,7 +860,7 @@ test('active trigger duration refreshes locally without resetting scroll or reso
     }
     return { ok: true, json: async () => details };
   } });
-  ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click'); await tick();
+  ui.rows().find(node => node.dataset.severity != null).children[4].children[0].emit('click'); await tick();
   ui.elements['incident-tab-trigger'].emit('click'); await tick();
   const body = ui.elements['incident-trigger-rows'];
   const active = body.children[0], resolved = body.children[1];
@@ -876,7 +882,7 @@ test('update history retains the table heading when empty and shows newest updat
   const ui = await surface(response, { api: async () => ({ ok: true, json: async () => ({
     ...details, history,
   }) }) });
-  const link = ui.rows().find(node => node.dataset.severity != null).children[5].children[0];
+  const link = ui.rows().find(node => node.dataset.severity != null).children[4].children[0];
   link.emit('click'); await tick();
   assert.equal(ui.elements['incident-history-scroll'].hidden, false);
   assert.deepEqual(ui.tableStates['incident-history'], ['done']);
@@ -909,7 +915,7 @@ test('comment icon previews real comments on hover and focus without opening the
     total: 1, updatedAt: Date.now(), warning: '' }) }), { api: async () => {
     requests++; return { ok: true, json: async () => ({ ...details, history }) };
   } });
-  const anchor = ui.rows().find(node => node.dataset.severity != null).children[8].children[0];
+  const anchor = ui.rows().find(node => node.dataset.severity != null).children[7].children[0];
   anchor.emit('mouseenter');
   assert.equal(requests, 0);
   [...ui.timers.values()].find(timer => timer.ms === 150).fn(); await tick();
@@ -938,7 +944,7 @@ test('comment preview retries failed reads and displays an empty state', async (
     total: 1, updatedAt: Date.now(), warning: '' }) }), { api: async () => {
     requests++; return requests === 1 ? { ok: false } : { ok: true, json: async () => ({ history: [] }) };
   } });
-  const anchor = ui.rows().find(node => node.dataset.severity != null).children[8].children[0];
+  const anchor = ui.rows().find(node => node.dataset.severity != null).children[7].children[0];
   anchor.emit('focus'); await tick();
   assert.equal(ui.tableStates['incident-comments-rows'][0], 'error');
   assert.match(ui.tableStates['incident-comments-rows'][1], /Não foi possível/);
@@ -966,7 +972,7 @@ test('trigger history comment icons load only the selected occurrence including 
     ] }) };
     return { ok: true, json: async () => details };
   } });
-  ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click'); await tick();
+  ui.rows().find(node => node.dataset.severity != null).children[4].children[0].emit('click'); await tick();
   ui.elements['incident-tab-trigger'].emit('click'); await tick();
   const rows = ui.elements['incident-trigger-rows'].children;
   assert.equal(rows[0].children.length, 7);
@@ -988,7 +994,7 @@ test('trigger history comment icons load only the selected occurrence including 
 
 test('Messages has its own panel and participates in keyboard tab navigation', async () => {
   const ui = await surface(response, { admin: true, api: async () => ({ ok: true, json: async () => details }) });
-  ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click');
+  ui.rows().find(node => node.dataset.severity != null).children[4].children[0].emit('click');
   await tick();
   ui.elements['incident-tab-messages'].emit('click');
   assert.equal(ui.elements['incident-panel-messages'].hidden, false);
@@ -1011,7 +1017,7 @@ test('individual updates recognize and unrecognize the same incident', async () 
     }
     return { ok: true, json: async () => ({ ...details, acknowledged }) };
   } });
-  ui.rows().find(node => node.dataset.severity != null).children[5].children[0].emit('click');
+  ui.rows().find(node => node.dataset.severity != null).children[4].children[0].emit('click');
   await tick();
   const action = ui.elements['incident-recognize'];
   const label = ui.elements['incident-recognize-label'];

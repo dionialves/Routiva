@@ -10,6 +10,7 @@
   const initial = new URLSearchParams(location.search);
   const eventId = initial.get('eventId') || '';
   let snapshot, calendarDay;
+  const collapsedPeriods = new Set();
   const periods = [
     { id: 'today', label: 'Hoje' },
     { id: 'yesterday', label: 'Ontem' },
@@ -227,7 +228,7 @@
     const total = eventId || selectedNames.size ? matchingRows.length : data.total;
     const chronological = matchingRows.sort((a, b) => b.timestamp - a.timestamp || a.eventId.localeCompare(b.eventId));
     const ordered = TableSort.sort(chronological, incidentOrder, [
-      null, row => row.timestamp, row => row.severity, row => row.hosts[0]?.name, row => row.hosts[0]?.ip,
+      null, row => row.timestamp, row => row.severity, row => row.hosts[0]?.name,
       row => row.name, row => -row.timestamp, row => Number(row.acknowledged), row => row.messageCount,
     ]);
     page = Math.min(page, Math.max(1, Math.ceil(ordered.length / size)));
@@ -250,8 +251,10 @@
       if (!rows.length) return;
       const header = document.createElement('tr'); header.className = 'incident-period';
       header.dataset.period = period.id;
-      const heading = cell(header); heading.colSpan = 9;
-      const periodHeading = document.createElement('div'); periodHeading.className = 'incident-period-heading';
+      const heading = cell(header); heading.colSpan = 8;
+      const periodHeading = document.createElement('button');
+      periodHeading.type = 'button';
+      periodHeading.className = 'incident-period-heading';
 
       const title = document.createElement('strong'); title.textContent = period.label;
       const dates = document.createElement('span'); dates.className = 'incident-period-dates'; dates.textContent = labels[index];
@@ -259,7 +262,18 @@
       count.textContent = `${rows.length} ${rows.length === 1 ? 'incidente' : 'incidentes'}`;
       periodHeading.append(title, dates, count);
       heading.append(periodHeading); fragment.append(header);
-      renderRows(rows, fragment);
+      const incidentRows = renderRows(rows, fragment);
+      function setExpanded(expanded) {
+        periodHeading.setAttribute('aria-expanded', String(expanded));
+        for (const tr of incidentRows) tr.hidden = !expanded;
+      }
+      setExpanded(!collapsedPeriods.has(period.id));
+      periodHeading.addEventListener('click', () => {
+        const expand = collapsedPeriods.has(period.id);
+        if (expand) collapsedPeriods.delete(period.id);
+        else collapsedPeriods.add(period.id);
+        setExpanded(expand);
+      });
     });
     $('incident-rows').replaceChildren(fragment);
     updateSelection();
@@ -294,7 +308,7 @@
     return name;
   }
   function renderRows(rows, fragment) {
-    for (const row of rows) {
+    return rows.map(row => {
       const tr = document.createElement('tr'); tr.dataset.severity = row.severity;
       const checkbox = document.createElement('input');
       checkbox.type = 'checkbox';
@@ -317,17 +331,9 @@
       severity.textContent = row.severityLabel;
       cell(tr).append(severity);
       const hosts = document.createElement('div');
-      const addresses = document.createElement('div');
       hosts.className = 'incident-host-list';
-      addresses.className = 'incident-ip-list';
       cell(tr).append(hosts);
-      cell(tr).append(addresses);
-      for (const item of row.hosts) {
-        const name = hostName(item);
-        const ip = document.createElement('div'); ip.className = 'incident-ip';
-        ip.textContent = item.ip; ip.title = item.ip;
-        hosts.append(name); addresses.append(ip);
-      }
+      for (const item of row.hosts) hosts.append(hostName(item));
       const description = document.createElement('a'); description.className = 'incident-description incident-link';
       description.href = '#incident-dialog';
       description.setAttribute('aria-haspopup', 'dialog'); description.setAttribute('aria-controls', 'incident-dialog');
@@ -354,8 +360,8 @@
       const observations = cell(tr); observations.className = 'incident-observations';
       renderCommentIndicator(observations, row);
       fragment.append(tr);
-    }
-
+      return tr;
+    });
   }
   const dialog = $('incident-dialog');
   const updateForm = $('incident-update-form');
